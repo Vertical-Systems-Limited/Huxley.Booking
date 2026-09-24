@@ -1,5 +1,6 @@
 ﻿using Huxley.Booking.Core.Helpers;
 using Huxley.Itinerary.Domain.Rails;
+using Huxley.Itinerary.Domain.Rails.Contracts;
 
 namespace Huxley.Booking.Core.Itinerary.Rails.Data;
 
@@ -35,26 +36,25 @@ public static class RailRecordExtensions
 
     public static Rail ToRail(this RailRecord record)
     {
-        var domain = Rail.Create(
-            record.Company,
-            record.DepartPoint,
-            record.DepartDate.ParseDateTime(record.DepartTime),
-            record.ArrivalPoint,
-            record.ArrivalDate.ParseDateTime(record.ArrivalTime)
-        );
-
-        domain.FileNumber = record.FileNumber;
-        domain.TrainNumber = record.TrainNumber;
-        domain.TravelClass = record.Class;
-        domain.CheckInTime = record.CheckInTime.ParseTimeOnly();
-        domain.SeatAllocation = record.SeatAllocation;
-        domain.BaggageAllowance = record.BaggageAllowance;
-        domain.SpecialRequests = record.SpecialRequests;
-        domain.Remarks = record.Remarks;
-        domain.PayeeCompany = record.PayeeCompany;
-        domain.Reference = record.PayeeCompanyReference;
-        domain.Duration = record.Duration.ParseTimeOnly();
-
-        return domain;
+        return new RailDto
+        {
+            Segments =
+            [
+                new RailSegmentDto
+                {
+                    DepartureStation = record.DepartPoint,
+                    DepartureDate = $"{record.DepartDate} {record.DepartTime}".Trim(),
+                    ArrivalStation = record.ArrivalPoint,
+                    ArrivalDate = $"{record.ArrivalDate} {record.ArrivalTime}".Trim(),
+                    TrainNo = record.TrainNumber,
+                    CarriageClass = record.Class,
+                    ReservedSeats = record.SeatAllocation
+                }
+            ],
+            Supplier = record.PayeeCompany,
+            Reference = record.PayeeCompanyReference,
+            AgentNotes = record.Remarks,
+            CustomerNotes = record.SpecialRequests
+        }.ToDomain();
     }
 }

@@ -1,5 +1,6 @@
 ﻿using Huxley.Booking.Core.Helpers;
 using Huxley.Itinerary.Domain.CarHires;
+using Huxley.Itinerary.Domain.CarHires.Contracts;
 
 namespace Huxley.Booking.Core.Itinerary.CarHires.Data;
 
@@ -36,26 +37,24 @@ public static class CarHireRecordExtensions
 
     public static CarHire ToDomain(this CarHireRecord record)
     {
-        var domain = CarHire.Create(
-            record.CarHireCompany,
-            record.CarType,
-            record.DepartPoint,
-            record.PickupDate.ParseDateTime(record.PickupTime),
-            record.ArrivalPoint,
-            record.DropOffDate.ParseDateTime(record.DropOffTime)
-        );
-
-        domain.Group = record.Group;
-        domain.Plan = record.Plan;
-        domain.Driver = record.Driver;
-        domain.FileNumber = record.FileNumber;
-        domain.SpecialRequests = record.SpecialRequests;
-        domain.Remarks = record.Remarks;
-        domain.PayeeCompany = record.PayeeCompany;
-        domain.Reference = record.PayeeCompanyReference;
-        domain.Cdw = record.CDW.StringToBool();
-        domain.TheftProtection = record.TheftProtection.StringToBool();
-        domain.TaxOtherCharges = record.TaxOtherCharges.StringToBool();
-        return domain;
+        return new CarHireDto
+        {
+            CarHireCompany = record.CarHireCompany,
+            CarType = record.CarType,
+            PickupLocation = record.DepartPoint,
+            PickupDateTime = record.PickupDate.ParseDateTime(record.PickupTime),
+            DropOffLocation = record.ArrivalPoint,
+            DropOffDateTime = record.DropOffDate.ParseDateTime(record.DropOffTime),
+            Group = record.Group,
+            Plan = record.Plan,
+            Driver = record.Driver,
+            SpecialRequests = record.SpecialRequests,
+            Remarks = record.Remarks,
+            Supplier = record.PayeeCompany,
+            Reference = record.PayeeCompanyReference,
+            Cdw = record.CDW.StringToBool(),
+            TheftProtection = record.TheftProtection.StringToBool(),
+            TaxOtherCharges = record.TaxOtherCharges.StringToBool()
+        }.ToDomain();
     }
 }

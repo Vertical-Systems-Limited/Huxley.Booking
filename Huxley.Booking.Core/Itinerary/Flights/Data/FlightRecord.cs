@@ -1,4 +1,5 @@
 ﻿using Huxley.Itinerary.Domain.Flights;
+using Huxley.Itinerary.Domain.Flights.Contracts;
 
 namespace Huxley.Booking.Core.Itinerary.Flights.Data;
 
@@ -29,29 +30,30 @@ public class FlightRecord
 
 public static class FlightRecordExtensions
 {
-    public static FlightSegment ToFlightSegment(this FlightRecord record)
+    public static FlightSegmentDto ToFlightSegment(this FlightRecord record)
     {
         if (record == null)
             throw new ArgumentNullException(nameof(record));
 
-        return FlightSegment.Create(
-            departurePointCode: record.DepartAirport ?? "",
-            departurePointName: record.DepartAirport ?? "",
-            departureTerminal: record.DepartTerminal ?? "",
-            departureDateTime: ParseDateTime(record.DepartDate, record.DepartTime),
-            arrivalPointCode: record.ArrivalAirport ?? "",
-            arrivalPointName: record.ArrivalAirport ?? "",
-            arrivalTerminal: record.ArrivalTerminal ?? "",
-            arrivalDateTime: ParseDateTime(record.ArrivalDate, record.ArrivalTime),
-            carrier: record.Airline ?? "",
-            cabinClass: record.Class ?? "",
-            flightNumber: record.FlightNumber ?? "",
-            baggage: record.BaggageAllowance ?? "",
-            seat: record.SeatAllocation ?? "",
-            meals: "",
-            extras: record.Remarks ?? "",
-            specialRequests: record.SpecialRequests ?? ""
-        );
+        return new FlightSegmentDto
+        {
+            DeparturePointCode = record.DepartAirport ?? "",
+            DeparturePointName = record.DepartAirport ?? "",
+            DepartureTerminal = record.DepartTerminal ?? "",
+            DepartureDateTime = ParseDateTime(record.DepartDate, record.DepartTime),
+            ArrivalPointCode = record.ArrivalAirport ?? "",
+            ArrivalPointName = record.ArrivalAirport ?? "",
+            ArrivalTerminal = record.ArrivalTerminal ?? "",
+            ArrivalDateTime = ParseDateTime(record.ArrivalDate, record.ArrivalTime),
+            Carrier = record.Airline ?? "",
+            CabinClass = record.Class ?? "",
+            FlightNumber = record.FlightNumber ?? "",
+            Baggage = record.BaggageAllowance ?? "",
+            Seats = record.SeatAllocation ?? "",
+            Meals = "",
+            Extras = record.Remarks ?? "",
+            SpecialRequests = record.SpecialRequests ?? ""
+        };
     }
 
     public static IEnumerable<Flight> ToFlights(this IEnumerable<FlightRecord> records)
@@ -62,11 +64,22 @@ public static class FlightRecordExtensions
             .Select(group => group.OrderBy(r => ParseDateTime(r.DepartDate, r.DepartTime)).ToList());
 
         var flights = new List<Flight>();
-        
+
         foreach (var group in flightGroups)
         {
-            var segments = group.Select(r => r.ToFlightSegment()).ToList();
-            flights.Add(Flight.CreateFlight(segments));
+            var segments = group.Select(r => r.ToFlightSegment()).ToArray();
+            flights.Add(new FlightDto
+            {
+                Segments = segments,
+                FlightType = segments.Length switch
+                {
+                    1 => FlightType.OneWay,
+                    2 => FlightType.Return,
+                    _ => FlightType.MultiLeg
+                },
+                Supplier = group.First().PayeeCompany,
+                Reference = group.First().PayeeCompanyReference
+            }.ToDomain());
         }
 
         return flights;

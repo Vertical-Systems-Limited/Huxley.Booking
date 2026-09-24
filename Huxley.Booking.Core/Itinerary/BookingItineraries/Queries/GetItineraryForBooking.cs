@@ -16,7 +16,7 @@ using Huxley.Booking.Core.Itinerary.Transports.Data;
 using Huxley.Core;
 using Huxley.Itinerary.Domain;
 using Huxley.Itinerary.Domain.CarHires.Contracts;
-using Huxley.Itinerary.Domain.Contracts;
+using Huxley.Itinerary.Domain.Accommodations.Contracts;
 using Huxley.Itinerary.Domain.Cruises.Contracts;
 using Huxley.Itinerary.Domain.Excursions.Contracts;
 using Huxley.Itinerary.Domain.ExtraNotes.Contracts;

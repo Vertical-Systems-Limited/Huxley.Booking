@@ -1,4 +1,5 @@
 ﻿using Huxley.Itinerary.Domain.Accommodations;
+using Huxley.Itinerary.Domain.Accommodations.Contracts;
 
 namespace Huxley.Booking.Core.Itinerary.Accommodations.Data;
 
@@ -32,24 +33,23 @@ public static class AccommodationRecordExtensions
         {
             var firstRecord = group.First();
             
-            var accommodation = Accommodation.Create(
-                name: firstRecord.HotelName ?? "",
-                resort: "", // Record doesn't seem to have Resort, using empty string
-                checkInDate: ParseDate(firstRecord.CheckInDate),
-                nights: int.TryParse(firstRecord.Nights, out var n) ? n : 0
-            );
-
-            foreach (var record in group)
+            yield return new AccommodationDto
             {
-                accommodation.AddRoom(
-                    roomType: record.RoomType ?? "",
-                    board: record.BoardBasis ?? "",
-                    price: 0, 
-                    specialRequests: record.SpecialRequests ?? ""
-                );
-            }
-
-            yield return accommodation;
+                Name = firstRecord.HotelName ?? "",
+                Resort = "",
+                CheckInDate = ParseDate(firstRecord.CheckInDate),
+                CheckOutDate = ParseDate(firstRecord.CheckOutDate),
+                Nights = int.TryParse(firstRecord.Nights, out var n) ? n : 0,
+                Supplier = firstRecord.PayeeCompany,
+                Reference = firstRecord.PayeeCompanyReference,
+                Rooms = group.Select(record => new AccommodationRoomDto
+                {
+                    RoomType = record.RoomType ?? "",
+                    Board = record.BoardBasis ?? "",
+                    Price = 0,
+                    SpecialRequests = record.SpecialRequests ?? ""
+                }).ToArray()
+            }.ToDomain();
         }
     }
 

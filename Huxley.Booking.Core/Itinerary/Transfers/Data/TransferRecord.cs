@@ -1,5 +1,6 @@
 ﻿using Huxley.Booking.Core.Helpers;
 using Huxley.Itinerary.Domain.Transfers;
+using Huxley.Itinerary.Domain.Transfers.Contracts;
 
 namespace Huxley.Booking.Core.Itinerary.Transfers.Data;
 
@@ -30,13 +31,17 @@ public static class TransferRecordExtensions
         if (record == null)
             throw new ArgumentNullException(nameof(record));
 
-        return Transfer.Create(
-            pickUpLocation: record.DepartPoint ?? "",
-            dropOffLocation: record.ArrivalPoint ?? "",
-            pickUpDateTime: record.PickupDate.ParseDateOnly(),
-            vehicleType: record.TransportType ?? "",
-            timeFrom: record.PickupTime.ParseTimeOnly()
-        );
+        return new TransferDto
+        {
+            PickUpLocation = record.DepartPoint ?? "",
+            DropOffLocation = record.ArrivalPoint ?? "",
+            PickUpDateTime = record.PickupDate.ParseDateOnly(),
+            VehicleType = record.TransportType ?? "",
+            TimeFrom = record.PickupTime.ParseTimeOnly(),
+            Supplier = record.PayeeCompany,
+            Reference = record.PayeeCompanyReference,
+            SpecialRequests = record.SpecialRequests
+        }.ToDomain();
     }
 
     public static IEnumerable<Transfer> ToTransfers(this IEnumerable<TransferRecord> records)
