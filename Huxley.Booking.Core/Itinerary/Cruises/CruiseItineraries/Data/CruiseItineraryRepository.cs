@@ -2,6 +2,7 @@
 using Huxley.Booking.Core.Bookings.Data;
 using Huxley.Core.LegacyHelpers;
 using Huxley.Hosting.Core;
+using Huxley.Itinerary.Domain.Cruises;
 using Huxley.Legacy.VslRuntime.Client;
 using Microsoft.Extensions.Logging;
 
@@ -10,12 +11,37 @@ namespace Huxley.Booking.Core.Itinerary.Cruises.CruiseItineraries.Data;
 public interface ICruiseItineraryRepository
 {
     Task<IEnumerable<CruiseItineraryRecord>> GetCruiseItineraryRecordsForFileNo(string fileNo);
+    Task<bool> InsertCruiseItineraries(IEnumerable<Cruise> cruises, string fileNumber);
 }
 
 public class CruiseItineraryRepository(ILogger<BookingRepository> logger,
     IHuxleyVslRuntimeApiClient client,
     HuxleyContext context) : ICruiseItineraryRepository
 {
+    public async Task<bool> InsertCruiseItineraries(IEnumerable<Cruise> cruises, string fileNumber)
+    {
+        var records = CruiseRecordExtensions.MapItineraryFromDomain(cruises, fileNumber).ToList();
+        if (records.Count == 0)
+            return true;
+
+        var xml = records.ToDataSet(
+            dataSetName: "dsTarscBookingNewCruiseItinerary",
+            tableName: "dtNewCruiseItinerary"
+            ).GetXml();
+
+        var result = await client.ExecuteRunFile(
+            context.Tenant.TarscServerAddress,
+            context.Tenant.TarscServerPort,
+            "TARSCWS_V6\\-ANCRITN.RUN",
+            xml
+        );
+
+        if (result.ErrorOccurred)
+            throw new Exception("Error occurred while inserting cruise itinerary: " + result.Message);
+
+        return true;
+    }
+
     public async Task<IEnumerable<CruiseItineraryRecord>> GetCruiseItineraryRecordsForFileNo(string fileNo)
     {
         string StripMarkersFromTimeString(string timeString) =>

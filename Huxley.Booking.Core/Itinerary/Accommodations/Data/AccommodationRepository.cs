@@ -10,12 +10,37 @@ namespace Huxley.Booking.Core.Itinerary.Accommodations.Data;
 public interface IAccommodationRepository
 {
     Task<IEnumerable<Accommodation>> GetAccommodationsByFileNo(string fileNo);
+    Task<bool> InsertAccommodations(IEnumerable<Accommodation> accommodations, string fileNumber);
 }
 
 public class AccommodationRepository(ILogger<BookingRepository> logger,
     IHuxleyVslRuntimeApiClient client,
     HuxleyContext context) : IAccommodationRepository
 {
+    public async Task<bool> InsertAccommodations(IEnumerable<Accommodation> accommodations, string fileNumber)
+    {
+        var records = AccommodationRecordExtensions.MapFromDomain(accommodations, fileNumber).ToList();
+        if (records.Count == 0)
+            return true;
+
+        var xml = records.ToDataSet(
+            dataSetName: "dsTarscBookingAccommodationItinerary",
+            tableName: "dtAccommodationItinerary"
+            ).GetXml();
+
+        var result = await client.ExecuteRunFile(
+            context.Tenant.TarscServerAddress,
+            context.Tenant.TarscServerPort,
+            "TARSCWS_V6\\-AACCITN.RUN",
+            xml
+        );
+
+        if (result.ErrorOccurred)
+            throw new Exception("Error occurred while inserting accommodation itinerary: " + result.Message);
+
+        return true;
+    }
+
     public async Task<IEnumerable<Accommodation>> GetAccommodationsByFileNo(string fileNo)
     {
         try

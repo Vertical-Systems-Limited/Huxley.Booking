@@ -1,4 +1,5 @@
-﻿using Huxley.Itinerary.Domain.Flights;
+﻿using Huxley.Booking.Core.Helpers;
+using Huxley.Itinerary.Domain.Flights;
 using Huxley.Itinerary.Domain.Flights.Contracts;
 
 namespace Huxley.Booking.Core.Itinerary.Flights.Data;
@@ -54,6 +55,43 @@ public static class FlightRecordExtensions
             Extras = record.Remarks ?? "",
             SpecialRequests = record.SpecialRequests ?? ""
         };
+    }
+
+    public static IEnumerable<FlightRecord> MapFromDomain(IEnumerable<Flight> flights, string fileNumber)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(fileNumber);
+
+        var rowNumber = 1;
+        foreach (var flight in flights)
+        {
+            foreach (var segment in flight.Segments)
+            {
+                yield return new FlightRecord
+                {
+                    FlightId = rowNumber++.ToString(),
+                    FileNumber = fileNumber,
+                    PayeeCompany = flight.Supplier,
+                    PayeeCompanyReference = flight.Reference,
+                    DepartAirport = segment.DeparturePointCode,
+                    DepartTerminal = segment.DepartureTerminal,
+                    ArrivalAirport = segment.ArrivalPointCode,
+                    ArrivalTerminal = segment.ArrivalTerminal,
+                    Class = segment.CabinClass,
+                    FlightNumber = segment.FlightNumber,
+                    Airline = segment.Carrier,
+                    DepartDate = segment.DepartureDateTime.ToTarscDate(),
+                    DepartTime = segment.DepartureDateTime.ToTarscTime(),
+                    CheckInTime = "",
+                    ArrivalDate = segment.ArrivalDateTime.ToTarscDate(),
+                    ArrivalTime = segment.ArrivalDateTime.ToTarscTime(),
+                    Duration = "",
+                    SeatAllocation = segment.Seats,
+                    SpecialRequests = segment.SpecialRequests,
+                    Remarks = segment.Extras,
+                    BaggageAllowance = segment.Baggage
+                };
+            }
+        }
     }
 
     public static IEnumerable<Flight> ToFlights(this IEnumerable<FlightRecord> records)

@@ -34,6 +34,57 @@ public static class RailRecordExtensions
         return records.Select(r => r.ToRail());
     }
 
+    public static IEnumerable<RailRecord> MapFromDomain(IEnumerable<Rail> rails, string fileNumber)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(fileNumber);
+
+        var rowNumber = 1;
+        foreach (var rail in rails)
+        {
+            foreach (var segment in rail.Segments)
+            {
+                yield return new RailRecord
+                {
+                    RailId = rowNumber++.ToString(),
+                    FileNumber = fileNumber,
+                    PayeeCompany = rail.Supplier,
+                    PayeeCompanyReference = rail.Reference,
+                    DepartPoint = segment.DepartureStation,
+                    ArrivalPoint = segment.ArrivalStation,
+                    Class = segment.CarriageClass,
+                    TrainNumber = segment.TrainNo,
+                    Company = "",
+                    DepartDate = DatePartOf(segment.DepartureDate),
+                    DepartTime = TimePartOf(segment.DepartureDate),
+                    CheckInTime = "",
+                    ArrivalDate = DatePartOf(segment.ArrivalDate),
+                    ArrivalTime = TimePartOf(segment.ArrivalDate),
+                    Duration = "",
+                    SeatAllocation = segment.ReservedSeats,
+                    SpecialRequests = rail.CustomerNotes,
+                    Remarks = rail.AgentNotes,
+                    BaggageAllowance = ""
+                };
+            }
+        }
+    }
+
+    // A rail segment holds its departure and arrival as single strings carrying both date and time,
+    // which is how the read side combines them. TARSC wants them apart again.
+    private static string DatePartOf(string dateAndTime) =>
+        DateTime.TryParse(dateAndTime, out var parsed)
+            ? parsed.ToTarscDate()
+            : (dateAndTime ?? "").Split(' ')[0];
+
+    private static string TimePartOf(string dateAndTime)
+    {
+        if (DateTime.TryParse(dateAndTime, out var parsed))
+            return parsed.ToTarscTime();
+
+        var parts = (dateAndTime ?? "").Split(' ');
+        return parts.Length > 1 ? parts[1] : "";
+    }
+
     public static Rail ToRail(this RailRecord record)
     {
         return new RailDto

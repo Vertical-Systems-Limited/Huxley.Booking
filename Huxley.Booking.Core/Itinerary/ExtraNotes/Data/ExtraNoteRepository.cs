@@ -10,12 +10,37 @@ namespace Huxley.Booking.Core.Itinerary.ExtraNotes.Data;
 public interface IExtraNoteRepository
 {
     Task<IEnumerable<ExtraNote>> GetExtraNotesForFileNo(string fileNo);
+    Task<bool> InsertExtraNotes(IEnumerable<ExtraNote> items, string fileNumber);
 }
 
 public class ExtraNoteRepository(ILogger<BookingRepository> logger,
     IHuxleyVslRuntimeApiClient client,
     HuxleyContext context) : IExtraNoteRepository
 {
+    public async Task<bool> InsertExtraNotes(IEnumerable<ExtraNote> items, string fileNumber)
+    {
+        var records = ExtraNoteRecordExtensions.MapFromDomain(items, fileNumber).ToList();
+        if (records.Count == 0)
+            return true;
+
+        var xml = records.ToDataSet(
+            dataSetName: "dsTarscBookingExtraNotesItinerary",
+            tableName: "dtExtraNotesItinerary"
+            ).GetXml();
+
+        var result = await client.ExecuteRunFile(
+            context.Tenant.TarscServerAddress,
+            context.Tenant.TarscServerPort,
+            "TARSCWS_V6\\-AEXTITN.RUN",
+            xml
+        );
+
+        if (result.ErrorOccurred)
+            throw new Exception("Error occurred while inserting extra notes: " + result.Message);
+
+        return true;
+    }
+
     public async Task<IEnumerable<ExtraNote>> GetExtraNotesForFileNo(string fileNo)
     {
         try

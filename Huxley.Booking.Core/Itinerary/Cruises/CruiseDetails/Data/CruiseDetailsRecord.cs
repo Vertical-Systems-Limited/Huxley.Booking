@@ -2,6 +2,7 @@
 
 public class CruiseDetailsRecord
 {
+    public string CruiseDetailsId { get; set; }
     public string FileNumber { get; set; }
     public string PayeeCompanyReference { get; set; }
     public string PayeeCompany { get; set; }

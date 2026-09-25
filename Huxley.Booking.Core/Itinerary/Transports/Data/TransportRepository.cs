@@ -10,12 +10,37 @@ namespace Huxley.Booking.Core.Itinerary.Transports.Data;
 public interface ITransportRepository
 {
     Task<IEnumerable<Transport>> GetTransportsForFileNo(string fileNo);
+    Task<bool> InsertTransports(IEnumerable<Transport> items, string fileNumber);
 }
 
 public class TransportRepository(ILogger<BookingRepository> logger,
     IHuxleyVslRuntimeApiClient client,
     HuxleyContext context) : ITransportRepository
 {
+    public async Task<bool> InsertTransports(IEnumerable<Transport> items, string fileNumber)
+    {
+        var records = TransportRecordExtensions.MapFromDomain(items, fileNumber).ToList();
+        if (records.Count == 0)
+            return true;
+
+        var xml = records.ToDataSet(
+            dataSetName: "dsTarscBookingTransportItinerary",
+            tableName: "dtTransportItinerary"
+            ).GetXml();
+
+        var result = await client.ExecuteRunFile(
+            context.Tenant.TarscServerAddress,
+            context.Tenant.TarscServerPort,
+            "TARSCWS_V6\\-ATRPITN.RUN",
+            xml
+        );
+
+        if (result.ErrorOccurred)
+            throw new Exception("Error occurred while inserting crossings: " + result.Message);
+
+        return true;
+    }
+
     public async Task<IEnumerable<Transport>> GetTransportsForFileNo(string fileNo)
     {
         try

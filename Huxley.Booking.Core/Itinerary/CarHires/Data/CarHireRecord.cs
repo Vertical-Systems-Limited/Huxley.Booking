@@ -30,6 +30,39 @@ public class CarHireRecord
 
 public static class CarHireRecordExtensions
 {
+    public static IEnumerable<CarHireRecord> MapFromDomain(IEnumerable<CarHire> carHires, string fileNumber)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(fileNumber);
+
+        var rowNumber = 1;
+        foreach (var carHire in carHires)
+        {
+            yield return new CarHireRecord
+            {
+                CarHireId = rowNumber++.ToString(),
+                FileNumber = fileNumber,
+                PayeeCompany = carHire.Supplier,
+                PayeeCompanyReference = carHire.Reference,
+                DepartPoint = carHire.PickupLocation,
+                PickupDate = carHire.PickupDateTime.ToTarscDate(),
+                PickupTime = carHire.PickupDateTime.ToTarscTime(),
+                ArrivalPoint = carHire.DropOffLocation,
+                DropOffDate = carHire.DropOffDateTime.ToTarscDate(),
+                DropOffTime = carHire.DropOffDateTime.ToTarscTime(),
+                CarHireCompany = carHire.CarHireCompany,
+                CarType = carHire.CarType,
+                Group = carHire.Group,
+                Plan = carHire.Plan,
+                Driver = carHire.Driver,
+                CDW = carHire.Cdw.BoolToString(),
+                TheftProtection = carHire.TheftProtection.BoolToString(),
+                TaxOtherCharges = carHire.TaxOtherCharges.BoolToString(),
+                SpecialRequests = carHire.SpecialRequests,
+                Remarks = carHire.Remarks
+            };
+        }
+    }
+
     public static IEnumerable<CarHire> ToDomainModels(this IEnumerable<CarHireRecord> records)
     {
         return records.Select(r => r.ToDomain());

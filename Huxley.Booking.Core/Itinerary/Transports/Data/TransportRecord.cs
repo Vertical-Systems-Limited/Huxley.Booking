@@ -34,6 +34,39 @@ public static class TransportRecordExtensions
         return records.Select(r => r.ToTransport());
     }
 
+    public static IEnumerable<TransportRecord> MapFromDomain(IEnumerable<Transport> transports, string fileNumber)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(fileNumber);
+
+        var rowNumber = 1;
+        foreach (var transport in transports)
+        {
+            yield return new TransportRecord
+            {
+                TransportId = rowNumber++.ToString(),
+                FileNumber = fileNumber,
+                PayeeCompany = transport.PayeeCompany,
+                PayeeCompanyReference = transport.Reference,
+                DepartPoint = transport.DepartPoint,
+                TransportType = transport.TransportType,
+                ArrivalPoint = transport.ArrivalPoint,
+                VehicleFuelType = transport.VehicleFuelType,
+                TransportCompany = transport.TransportCompany,
+                VehicleDescription = transport.VehicleDescription,
+                VehicleRegistration = transport.VehicleRegistration,
+                VehicleLength = transport.VehicleLength,
+                DepartDate = transport.DepartDateTime.ToTarscDate(),
+                DepartTime = transport.DepartDateTime.ToTarscTime(),
+                CheckInTime = transport.CheckInTime.ToTarscTime(),
+                ArrivalDate = transport.ArrivalDateTime.ToTarscDate(),
+                ArrivalTime = transport.ArrivalDateTime.ToTarscTime(),
+                Duration = transport.Duration.ToTarscTime(),
+                ReservationAllocation = transport.Reservation,
+                Remarks = transport.Remarks
+            };
+        }
+    }
+
     public static Transport ToTransport(this TransportRecord record)
     {
         var domain = Transport.Create(

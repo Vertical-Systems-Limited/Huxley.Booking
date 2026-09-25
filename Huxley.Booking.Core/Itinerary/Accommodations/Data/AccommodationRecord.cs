@@ -1,10 +1,12 @@
-﻿using Huxley.Itinerary.Domain.Accommodations;
+﻿using Huxley.Booking.Core.Helpers;
+using Huxley.Itinerary.Domain.Accommodations;
 using Huxley.Itinerary.Domain.Accommodations.Contracts;
 
 namespace Huxley.Booking.Core.Itinerary.Accommodations.Data;
 
 public class AccommodationRecord
 {
+    public string AccommodationId { get; set; }
     public string FileNumber { get; set; }
     public string PayeeCompanyReference { get; set; }
     public string PayeeCompany { get; set; }
@@ -19,7 +21,6 @@ public class AccommodationRecord
     public string SpecialRequests { get; set; }
     public string Remarks { get; set; }
     public string AccommodationType { get; set; }
-    public string Flag { get; set; }
 }
 
 public static class AccommodationRecordExtensions
@@ -52,6 +53,39 @@ public static class AccommodationRecordExtensions
             }.ToDomain();
         }
     }
+
+    public static IEnumerable<AccommodationRecord> MapFromDomain(
+        IEnumerable<Accommodation> accommodations, string fileNumber)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(fileNumber);
+
+        var rowNumber = 1;
+        foreach (var accommodation in accommodations)
+        {
+            foreach (var room in accommodation.Rooms)
+            {
+                yield return new AccommodationRecord
+                {
+                    AccommodationId = rowNumber++.ToString(),
+                    FileNumber = fileNumber,
+                    PayeeCompany = accommodation.Supplier,
+                    PayeeCompanyReference = accommodation.Reference,
+                    HotelName = accommodation.Name.TrimLength(65),
+                    RoomType = room.RoomType,
+                    BoardBasis = room.Board.TrimLength(44),
+                    CheckInDate = accommodation.CheckInDate.ToTarscDate(),
+                    CheckInTime = accommodation.CheckInTime.ToTarscTime(),
+                    CheckOutDate = accommodation.CheckOutDate.ToTarscDate(),
+                    CheckOutTime = accommodation.CheckOutTime.ToTarscTime(),
+                    Nights = accommodation.Nights.ToString(),
+                    SpecialRequests = room.SpecialRequests,
+                    Remarks = accommodation.AgentNotes,
+                    AccommodationType = ""
+                };
+            }
+        }
+    }
+
 
     private static DateOnly ParseDate(string dateString)
     {

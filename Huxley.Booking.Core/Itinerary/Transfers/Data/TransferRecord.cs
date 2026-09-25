@@ -26,6 +26,35 @@ public class TransferRecord
 
 public static class TransferRecordExtensions
 {
+    public static IEnumerable<TransferRecord> MapFromDomain(IEnumerable<Transfer> transfers, string fileNumber)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(fileNumber);
+
+        var rowNumber = 1;
+        foreach (var transfer in transfers)
+        {
+            yield return new TransferRecord
+            {
+                TransferId = rowNumber++.ToString(),
+                FileNumber = fileNumber,
+                PayeeCompany = transfer.Supplier,
+                PayeeCompanyReference = transfer.Reference,
+                DepartPoint = transfer.PickUpLocation,
+                ArrivalPoint = transfer.DropOffLocation,
+                ArrivalAddressLine1 = "",
+                ArrivalAddressLine2 = "",
+                ArrivalAddressLine3 = "",
+                ArrivalAddressLine4 = "",
+                PickupDate = transfer.PickUpDateTime.ToTarscDate(),
+                PickupTime = transfer.TimeFrom.ToTarscTime(),
+                TransportType = transfer.VehicleType,
+                LocalAgent = "",
+                SpecialRequests = transfer.SpecialRequests,
+                Remarks = transfer.AgentNotes
+            };
+        }
+    }
+
     public static Transfer ToTransfer(this TransferRecord record)
     {
         if (record == null)

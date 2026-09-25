@@ -10,12 +10,37 @@ namespace Huxley.Booking.Core.Itinerary.Rails.Data;
 public interface IRailRepository
 {
     Task<IEnumerable<Rail>> GetRailsForFileNo(string fileNo);
+    Task<bool> InsertRails(IEnumerable<Rail> items, string fileNumber);
 }
 
 public class RailRepository(ILogger<BookingRepository> logger,
     IHuxleyVslRuntimeApiClient client,
     HuxleyContext context) : IRailRepository
 {
+    public async Task<bool> InsertRails(IEnumerable<Rail> items, string fileNumber)
+    {
+        var records = RailRecordExtensions.MapFromDomain(items, fileNumber).ToList();
+        if (records.Count == 0)
+            return true;
+
+        var xml = records.ToDataSet(
+            dataSetName: "dsTarscBookingRailItinerary",
+            tableName: "dtRailItinerary"
+            ).GetXml();
+
+        var result = await client.ExecuteRunFile(
+            context.Tenant.TarscServerAddress,
+            context.Tenant.TarscServerPort,
+            "TARSCWS_V6\\-ARAIITN.RUN",
+            xml
+        );
+
+        if (result.ErrorOccurred)
+            throw new Exception("Error occurred while inserting rail journeys: " + result.Message);
+
+        return true;
+    }
+
     public async Task<IEnumerable<Rail>> GetRailsForFileNo(string fileNo)
     {
         try

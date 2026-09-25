@@ -10,12 +10,37 @@ namespace Huxley.Booking.Core.Itinerary.Flights.Data;
 public interface IFlightRepository
 {
     Task<IEnumerable<Flight>> GetFlightsByFileNo(string fileNo);
+    Task<bool> InsertFlights(IEnumerable<Flight> items, string fileNumber);
 }
 
 public class FlightRepository(ILogger<BookingRepository> logger,
     IHuxleyVslRuntimeApiClient client,
     HuxleyContext context ) : IFlightRepository
 {
+    public async Task<bool> InsertFlights(IEnumerable<Flight> items, string fileNumber)
+    {
+        var records = FlightRecordExtensions.MapFromDomain(items, fileNumber).ToList();
+        if (records.Count == 0)
+            return true;
+
+        var xml = records.ToDataSet(
+            dataSetName: "dsTarscBookingFlightItinerary",
+            tableName: "dtFlightItinerary"
+            ).GetXml();
+
+        var result = await client.ExecuteRunFile(
+            context.Tenant.TarscServerAddress,
+            context.Tenant.TarscServerPort,
+            "TARSCWS_V6\\-AFLIITN.RUN",
+            xml
+        );
+
+        if (result.ErrorOccurred)
+            throw new Exception("Error occurred while inserting flights: " + result.Message);
+
+        return true;
+    }
+
     public async Task<IEnumerable<Flight>> GetFlightsByFileNo(string fileNo)
     {
         try

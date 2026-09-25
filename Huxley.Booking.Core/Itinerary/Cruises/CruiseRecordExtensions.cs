@@ -1,5 +1,6 @@
 ﻿using Huxley.Booking.Core.Itinerary.Cruises.CruiseDetails.Data;
 using Huxley.Booking.Core.Itinerary.Cruises.CruiseItineraries.Data;
+using Huxley.Booking.Core.Helpers;
 using Huxley.Itinerary.Domain.Cruises;
 using Huxley.Itinerary.Domain.Cruises.Contracts;
 
@@ -55,6 +56,76 @@ public static class CruiseRecordExtensions
         }
 
         return cruises;
+    }
+
+    public static IEnumerable<CruiseDetailsRecord> MapDetailsFromDomain(IEnumerable<Cruise> cruises, string fileNumber)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(fileNumber);
+
+        var rowNumber = 1;
+        foreach (var cruise in cruises)
+        {
+            // A cruise with no cabin still needs its details row, otherwise the ship, dates and
+            // itinerary title never reach the booking.
+            var cabins = cruise.Cabins.Count != 0
+                ? cruise.Cabins.ToArray()
+                : [null];
+
+            foreach (var cabin in cabins)
+            {
+                yield return new CruiseDetailsRecord
+                {
+                    CruiseDetailsId = rowNumber++.ToString(),
+                    FileNumber = fileNumber,
+                    PayeeCompany = cruise.Supplier,
+                    PayeeCompanyReference = cruise.Reference,
+                    ShipName = cruise.ShipName,
+                    ItineraryTitle = cruise.ItineraryName,
+                    Duration = cruise.Duration.ToString(),
+                    CabinCategory = cabin?.CabinType ?? "",
+                    CabinNumber = cabin?.CabinNumber ?? "",
+                    DeckName = "",
+                    DiningTime = "",
+                    TableSize = "",
+                    Services = "",
+                    FareCode = "",
+                    OnBoardCredit = "",
+                    CreditAmount = "",
+                    DepartDate = cruise.EmbarkationDate.ToTarscDate(),
+                    CheckInTime = cruise.EmbarkationTime.ToTarscTime(),
+                    SpecialRequests = cruise.EmbarkationNotes,
+                    Remarks = cruise.DisembarkationNotes
+                };
+            }
+        }
+    }
+
+    public static IEnumerable<CruiseItineraryRecord> MapItineraryFromDomain(IEnumerable<Cruise> cruises, string fileNumber)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(fileNumber);
+
+        var rowNumber = 1;
+        foreach (var cruise in cruises)
+        {
+            foreach (var port in cruise.Itinerary)
+            {
+                yield return new CruiseItineraryRecord
+                {
+                    CruiseId = rowNumber++.ToString(),
+                    FileNumber = fileNumber,
+                    ShipStatus = "",
+                    ArrivalPort = port.Port,
+                    ArrivalDate = port.Date.ToTarscDate(),
+                    ArrivalTime = port.ArrivalTime.ToTarscTime(),
+                    ArrivalDescription = "",
+                    DepartDate = port.Date.ToTarscDate(),
+                    DepartTime = port.DepartureTime.ToTarscTime(),
+                    DepartDescription = "",
+                    CruisingDate = "",
+                    CruisingTime = ""
+                };
+            }
+        }
     }
 
     private static DateOnly ParseDateOnly(string date)
