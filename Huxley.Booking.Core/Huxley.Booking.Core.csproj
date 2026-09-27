@@ -15,7 +15,11 @@
       <PackageReference Include="Huxley.Hosting" Version="8.4.2" />
       <PackageReference Include="Huxley.Itinerary.Domain" Version="1.6.5" />
       <PackageReference Include="Huxley.Legacy.VslRuntime.Client" Version="1.5.1" />
-      <PackageReference Include="MediatR" Version="12.5.0" />
+      <!-- 14.0.0, not 12.5.0. Huxley.Metering.Core, which the WebApi references, is compiled against 14,
+           and a .NET Core app cannot load an older assembly than a reference asks for: pin 12.5 here and
+           the app dies at startup, either on MediatR's own ServiceCollectionExtensions moving namespace or
+           on Metering failing to find 14. This project has been on 14 since before Metering arrived. -->
+      <PackageReference Include="MediatR" Version="14.0.0" />
       <PackageReference Include="Microsoft.Extensions.Caching.StackExchangeRedis" Version="10.0.12" />
       <PackageReference Include="Serilog.Extensions.Hosting" Version="10.0.0" />
       <PackageReference Include="Serilog.Extensions.Logging" Version="10.0.0" />
