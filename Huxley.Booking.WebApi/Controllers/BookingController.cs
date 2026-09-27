@@ -1,4 +1,5 @@
-﻿using Huxley.Booking.Core.Bookings.Commands;
+﻿using Huxley.Booking.Core.AnalysisCodes.Queries;
+using Huxley.Booking.Core.Bookings.Commands;
 using Huxley.Booking.Core.Bookings.Queries;
 using Huxley.Booking.Core.Costs.Queries;
 using Huxley.Booking.Core.Documents.Queries;
@@ -80,6 +81,31 @@ public class BookingController(
     [Route("GetCostsByFileNo")]
     public async Task<ActionResult<GetCostsForBookingResponse>> GetCostsByFileNo(
         [FromQuery] GetCostsForBookingRequest request,
+        CancellationToken cancellationToken)
+    {
+        var response = await mediator.Send(request, cancellationToken);
+        return response.ToActionResult();
+    }
+
+    /// <summary>
+    /// The primary, secondary and tertiary analysis codes, in one call. The primary codes are also the
+    /// cost codes — a cost line is coded against one, as BookingCosts.aspx in Vertical.Tarsc.Web shows.
+    /// Cached upstream, so this is cheap to call on every page load.
+    /// </summary>
+    [HttpGet]
+    [Route("GetAnalysisCodes")]
+    public async Task<ActionResult<GetAnalysisCodesResponse>> GetAnalysisCodes(
+        CancellationToken cancellationToken)
+    {
+        var response = await mediator.Send(new GetAnalysisCodesRequest(), cancellationToken);
+        return response.ToActionResult();
+    }
+
+    /// <summary>The sub-tertiary codes under one tertiary code.</summary>
+    [HttpGet]
+    [Route("GetSubTertiaryCodes")]
+    public async Task<ActionResult<GetSubTertiaryCodesResponse>> GetSubTertiaryCodes(
+        [FromQuery] GetSubTertiaryCodesRequest request,
         CancellationToken cancellationToken)
     {
         var response = await mediator.Send(request, cancellationToken);
