@@ -45,26 +45,61 @@ public class CreateBooking(
         if (!validation.IsValid)
             return CreateBookingResponse.CreateFailure(validation.Errors.ToArray());
 
+        // The booking file comes first and on its own. Until it exists there is nothing in TARSC, so a
+        // failure here is the only one a caller may safely retry — and the only one with no file number.
+        string newFileNumber;
         try
         {
-            // insert the booking first
-            var newFileNumber = await bookingRepository.InsertBooking(request.Booking);
-            // insert the costs
-            await costRepository.InsertCosts(request.Booking, newFileNumber);
-            // insert the passengers
-            await passengerRepository.InsertPassengers(request.Booking, newFileNumber);
-            // insert the itinerary
-            var itineraryFailures = await InsertItinerary(request.Booking, newFileNumber, cancellationToken);
-            // return
-            return itineraryFailures.Length == 0
-                ? CreateBookingResponse.CreateSuccess(newFileNumber)
-                : CreateBookingResponse.CreatePartialSuccess(newFileNumber, itineraryFailures);
+            newFileNumber = await bookingRepository.InsertBooking(request.Booking);
         }
         catch (Exception e)
         {
-            logger.LogError(e, "Failed Creating Booking");
+            logger.LogError(e, "Failed creating the booking file");
             return CreateBookingResponse.CreateFailure(e);
         }
+
+        // Past this point a real booking exists in TARSC, and every answer has to carry its number.
+        //
+        // TARSC is a cserver that locks files, so it is taken down for backup overnight — and a handoff in
+        // flight when it goes gets its file created and then loses the rest. Dropping the number here would
+        // leave a booking with no costs that nobody can find, and a caller who is told it failed will
+        // rightly try again and make a second one. So each step is attempted, what failed is named, and the
+        // number always comes back.
+        var failures = new List<string>();
+
+        try
+        {
+            await costRepository.InsertCosts(request.Booking, newFileNumber);
+        }
+        catch (Exception e)
+        {
+            logger.LogError(e, "Failed adding the costs to booking {FileNumber}", newFileNumber);
+            failures.Add("costs");
+        }
+
+        try
+        {
+            await passengerRepository.InsertPassengers(request.Booking, newFileNumber);
+        }
+        catch (Exception e)
+        {
+            logger.LogError(e, "Failed adding the passengers to booking {FileNumber}", newFileNumber);
+            failures.Add("passengers");
+        }
+
+        try
+        {
+            failures.AddRange(await InsertItinerary(request.Booking, newFileNumber, cancellationToken));
+        }
+        catch (Exception e)
+        {
+            logger.LogError(e, "Failed adding the itinerary to booking {FileNumber}", newFileNumber);
+            failures.Add("itinerary");
+        }
+
+        return failures.Count == 0
+            ? CreateBookingResponse.CreateSuccess(newFileNumber)
+            : CreateBookingResponse.CreatePartialSuccess(newFileNumber, failures.ToArray());
     }
 
     /// <summary>
