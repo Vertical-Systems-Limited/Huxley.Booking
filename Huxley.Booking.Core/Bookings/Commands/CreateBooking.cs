@@ -11,6 +11,7 @@ using Huxley.Booking.Core.Itinerary.ExtraNotes.Queries;
 using Huxley.Booking.Core.Itinerary.Flights.Queries;
 using Huxley.Booking.Core.Itinerary.Rails.Queries;
 using Huxley.Booking.Core.Itinerary.Transfers.Queries;
+using Huxley.Booking.Core.Itinerary.Transports;
 using Huxley.Booking.Core.Itinerary.Transports.Queries;
 using Huxley.Booking.Core.Passengers.Data;
 using Huxley.Itinerary.Domain.Accommodations.Contracts;
@@ -20,7 +21,6 @@ using Huxley.Itinerary.Domain.ExtraNotes.Contracts;
 using Huxley.Itinerary.Domain.Flights.Contracts;
 using Huxley.Itinerary.Domain.Rails.Contracts;
 using Huxley.Itinerary.Domain.Transfers.Contracts;
-using Huxley.Itinerary.Domain.Transports.Contracts;
 using Huxley.Core;
 using MediatR;
 using Microsoft.Extensions.Logging;
@@ -127,7 +127,9 @@ public class CreateBooking(
         await Write(items.OfType<CarHireDto>().Select(d => d.ToDomain()).ToArray(), "car hire",
             list => new InsertCarHireForBookingRequest { FileNumber = fileNumber, CarHires = list });
 
-        await Write(items.OfType<TransportDto>().Select(d => d.ToDomain()).ToArray(), "crossings",
+        // Ferries, channel crossings and the deprecated Transport item are all one thing to TARSC: a
+        // transport leg. TransportLegs gathers them so their TransportIds are numbered once, together.
+        await Write(TransportLegs.From(items), "crossings",
             list => new InsertTransportForBookingRequest { FileNumber = fileNumber, Transports = list });
 
         await Write(items.OfType<RailDto>().Select(d => d.ToDomain()).ToArray(), "rail journeys",

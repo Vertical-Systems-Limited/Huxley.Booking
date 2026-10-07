@@ -1,5 +1,5 @@
 using Huxley.Booking.Core.Configuration;
-using Huxley.Booking.WebApi.Serialization;
+using Huxley.Itinerary.Domain;
 using Huxley.Hosting.Configuration;
 using Huxley.Metering.Core.Configuration;
 
@@ -17,7 +17,12 @@ public class Program
             .AddControllers()
             .AddNewtonsoftJson(options =>
             {
-                options.SerializerSettings.ContractResolver = new PatchedItineraryContractResolver();
+                // Huxley.Itinerary.Domain own resolver. A local copy of it lived here while Domain was pinned
+                // at 1.4.1, whose converter only matched the abstract base type so no type discriminator was
+                // ever written. 1.6.9 matches every subtype itself, and keeping the copy meant hand-maintaining
+                // its own discriminator list - which had already fallen eight types behind, channelCrossing
+                // among them, so a crossing could not be read back at all.
+                options.SerializerSettings.ContractResolver = new ItineraryContractResolver();
             })
             ;
         // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
