@@ -1,0 +1,37 @@
+### Adds itinerary lines to a booking that already exists.
+#
+# The same path a new booking uses once its file has been created - CreateBooking calls this, so there is
+# one implementation of adding an itinerary rather than two that can drift.
+#
+# It ADDS. It does not replace. Run it twice and the file holds the lines twice over, so replacing an
+# itinerary means calling DeleteItineraryByFileNo_dev.http first.
+#
+# The itinerary below is Huxley.Itinerary.Domain's shape, same as the Itinerary array CreateBooking takes.
+# $type picks the item type and has to match the Domain's discriminator exactly, or the whole request
+# fails to deserialise - copy a real one out of CreateBooking_dev.http rather than typing it fresh.
+#
+# Copy the two credential values from GetBookingByFileNumber_dev.http - they are the same test tenant's.
+
+@Huxley_Booking_WebApi_HostAddress = https://localhost:44353/api
+@Huxley_Metering_TestApi_ApiKey = SET-ME
+@Huxley_Metering_TestApi_ApiAuth = SET-ME
+@Huxley_FileNumer = SET-ME
+
+POST {{Huxley_Booking_WebApi_HostAddress}}/bookings/AddItinerary
+Accept: application/json
+Content-Type: application/json
+X-VSL-ApiKey: {{Huxley_Metering_TestApi_ApiKey}}
+X-VSL-ApiAuth: {{Huxley_Metering_TestApi_ApiAuth}}
+
+{
+  "fileNumber": "{{Huxley_FileNumer}}",
+  "itinerary": []
+}
+
+###
+
+# Expect: successful true, failedItemTypes empty. An empty itinerary is accepted and does nothing - a
+# trip with no lines on it is a thing that happens, not a mistake to refuse.
+#
+# successful false names the types that would not go on in failedItemTypes. Whatever did go on stays on
+# the file, so that is a list of what is missing rather than a reason to send the whole thing again.
