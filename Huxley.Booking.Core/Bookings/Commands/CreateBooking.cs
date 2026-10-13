@@ -3,24 +3,7 @@ using FluentValidation.Results;
 using Huxley.Booking.Core.Bookings.Contracts;
 using Huxley.Booking.Core.Bookings.Data;
 using Huxley.Booking.Core.Costs.Data;
-using Huxley.Booking.Core.Itinerary;
-using Huxley.Booking.Core.Itinerary.Accommodations.Queries;
-using Huxley.Booking.Core.Itinerary.CarHires.Queries;
-using Huxley.Booking.Core.Itinerary.Cruises.Queries;
-using Huxley.Booking.Core.Itinerary.ExtraNotes.Queries;
-using Huxley.Booking.Core.Itinerary.Flights.Queries;
-using Huxley.Booking.Core.Itinerary.Rails.Queries;
-using Huxley.Booking.Core.Itinerary.Transfers.Queries;
-using Huxley.Booking.Core.Itinerary.Transports;
-using Huxley.Booking.Core.Itinerary.Transports.Queries;
 using Huxley.Booking.Core.Passengers.Data;
-using Huxley.Itinerary.Domain.Accommodations.Contracts;
-using Huxley.Itinerary.Domain.CarHires.Contracts;
-using Huxley.Itinerary.Domain.Cruises.Contracts;
-using Huxley.Itinerary.Domain.ExtraNotes.Contracts;
-using Huxley.Itinerary.Domain.Flights.Contracts;
-using Huxley.Itinerary.Domain.Rails.Contracts;
-using Huxley.Itinerary.Domain.Transfers.Contracts;
 using Huxley.Core;
 using MediatR;
 using Microsoft.Extensions.Logging;
@@ -89,7 +72,15 @@ public class CreateBooking(
 
         try
         {
-            failures.AddRange(await InsertItinerary(request.Booking, newFileNumber, cancellationToken));
+            // The same path a re-sync uses. Adding an itinerary to a file is one operation whether the
+            // file was made a moment ago or a month ago, so there is only one implementation of it.
+            var added = await mediator.Send(new AddItineraryToBookingRequest
+            {
+                FileNumber = newFileNumber,
+                Itinerary = request.Booking.Itinerary ?? []
+            }, cancellationToken);
+
+            failures.AddRange(added.Value?.FailedItemTypes ?? ["itinerary"]);
         }
         catch (Exception e)
         {
@@ -100,62 +91,6 @@ public class CreateBooking(
         return failures.Count == 0
             ? CreateBookingResponse.CreateSuccess(newFileNumber)
             : CreateBookingResponse.CreatePartialSuccess(newFileNumber, failures.ToArray());
-    }
-
-    /// <summary>
-    /// Writes the itinerary lines, one item type at a time. The booking file already exists by this
-    /// point, so a failure here cannot be undone — each type is attempted and the ones that failed are
-    /// named, rather than abandoning the rest and leaving an emptier file than necessary.
-    /// </summary>
-    private async Task<string[]> InsertItinerary(CreateBookingDto booking, string fileNumber, CancellationToken cancellationToken)
-    {
-        var items = booking.Itinerary ?? [];
-        if (items.Length == 0)
-            return [];
-
-        var failures = new List<string>();
-
-        await Write(items.OfType<AccommodationDto>().Select(d => d.ToDomain()).ToArray(), "accommodation",
-            list => new InsertAccommodationForBookingRequest { FileNumber = fileNumber, Accommodations = list });
-
-        await Write(items.OfType<FlightDto>().Select(d => d.ToDomain()).ToArray(), "flights",
-            list => new InsertFlightForBookingRequest { FileNumber = fileNumber, Flights = list });
-
-        await Write(items.OfType<TransferDto>().Select(d => d.ToDomain()).ToArray(), "transfers",
-            list => new InsertTransferForBookingRequest { FileNumber = fileNumber, Transfers = list });
-
-        await Write(items.OfType<CarHireDto>().Select(d => d.ToDomain()).ToArray(), "car hire",
-            list => new InsertCarHireForBookingRequest { FileNumber = fileNumber, CarHires = list });
-
-        // Ferries, channel crossings and the deprecated Transport item are all one thing to TARSC: a
-        // transport leg. TransportLegs gathers them so their TransportIds are numbered once, together.
-        await Write(TransportLegs.From(items), "crossings",
-            list => new InsertTransportForBookingRequest { FileNumber = fileNumber, Transports = list });
-
-        await Write(items.OfType<RailDto>().Select(d => d.ToDomain()).ToArray(), "rail journeys",
-            list => new InsertRailForBookingRequest { FileNumber = fileNumber, Rails = list });
-
-        await Write(items.OfType<CruiseDto>().Select(d => d.ToDomain()).ToArray(), "cruise",
-            list => new InsertCruiseForBookingRequest { FileNumber = fileNumber, Cruises = list });
-
-        await Write(items.OfType<ExtraNoteDto>().Select(d => d.ToDomain()).ToArray(), "extra notes",
-            list => new InsertExtraNoteForBookingRequest { FileNumber = fileNumber, ExtraNotes = list });
-
-        return failures.ToArray();
-
-        async Task Write<TDomain, TResponse>(
-            TDomain[] list,
-            string describedAs,
-            Func<TDomain[], IRequest<Result<TResponse>>> toRequest)
-            where TResponse : IInsertItineraryResponse
-        {
-            if (list.Length == 0)
-                return;
-
-            var result = await mediator.Send(toRequest(list), cancellationToken);
-            if (result.Value is not { Successful: true })
-                failures.Add(describedAs);
-        }
     }
 }
 

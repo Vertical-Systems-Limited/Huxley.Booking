@@ -11,6 +11,9 @@ public interface IExtraNoteRepository
 {
     Task<IEnumerable<ExtraNote>> GetExtraNotesForFileNo(string fileNo);
     Task<bool> InsertExtraNotes(IEnumerable<ExtraNote> items, string fileNumber);
+
+    /// <summary>Takes every extra notes line off the file, and says how many went.</summary>
+    Task<int> DeleteExtraNotes(string fileNumber);
 }
 
 public class ExtraNoteRepository(ILogger<BookingRepository> logger,
@@ -67,4 +70,19 @@ public class ExtraNoteRepository(ILogger<BookingRepository> logger,
             throw;
         }
     }
+
+    /// <summary>
+    /// Takes every extra notes line off the booking's file. See <see cref="ItineraryLines"/> for why this
+    /// reads before it deletes.
+    /// </summary>
+    public Task<int> DeleteExtraNotes(string fileNumber) =>
+        ItineraryLines.Delete<ExtraNoteRecord>(
+            client,
+            context,
+            readRunFile: "TARSCWS_V6\\-ITINEXT.RUN",
+            deleteRunFile: "TARSCWS_V6\\-DEXTITN.RUN",
+            dataSetName: "dsTarscBookingExtraNotesItinerary",
+            tableName: "dtExtraNotesItinerary",
+            fileNumber: fileNumber,
+            describedAs: "extra notes");
 }

@@ -12,6 +12,9 @@ public interface ICruiseDetailsRepository
 {
     Task<IEnumerable<CruiseDetailsRecord>> GetCruiseDetailsRecordsForFileNo(string fileNo);   
     Task<bool> InsertCruiseDetails(IEnumerable<Cruise> cruises, string fileNumber);
+
+    /// <summary>Takes every cruise details line off the file, and says how many went.</summary>
+    Task<int> DeleteCruiseDetails(string fileNumber);
 }
 
 public class CruiseDetailsRepository(ILogger<BookingRepository> logger,
@@ -70,4 +73,19 @@ public class CruiseDetailsRepository(ILogger<BookingRepository> logger,
             throw;
         }
     }
+
+    /// <summary>
+    /// Takes every cruise details line off the booking's file. See <see cref="ItineraryLines"/> for why this
+    /// reads before it deletes.
+    /// </summary>
+    public Task<int> DeleteCruiseDetails(string fileNumber) =>
+        ItineraryLines.Delete<CruiseDetailsRecord>(
+            client,
+            context,
+            readRunFile: "TARSCWS_V6\\-ITINCFO.RUN",
+            deleteRunFile: "TARSCWS_V6\\-DCRDITN.RUN",
+            dataSetName: "dsTarscBookingCruiseDetails",
+            tableName: "dtCruiseDetails",
+            fileNumber: fileNumber,
+            describedAs: "cruise details");
 }

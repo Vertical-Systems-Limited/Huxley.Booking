@@ -11,6 +11,9 @@ public interface IAccommodationRepository
 {
     Task<IEnumerable<Accommodation>> GetAccommodationsByFileNo(string fileNo);
     Task<bool> InsertAccommodations(IEnumerable<Accommodation> accommodations, string fileNumber);
+
+    /// <summary>Takes every accommodation line off the file, and says how many went.</summary>
+    Task<int> DeleteAccommodations(string fileNumber);
 }
 
 public class AccommodationRepository(ILogger<BookingRepository> logger,
@@ -70,4 +73,19 @@ public class AccommodationRepository(ILogger<BookingRepository> logger,
             throw;
         }
     }
+
+    /// <summary>
+    /// Takes every accommodation line off the booking's file. See <see cref="ItineraryLines"/> for why this
+    /// reads before it deletes.
+    /// </summary>
+    public Task<int> DeleteAccommodations(string fileNumber) =>
+        ItineraryLines.Delete<AccommodationRecord>(
+            client,
+            context,
+            readRunFile: "TARSCWS_V6\\-ITINACC.RUN",
+            deleteRunFile: "TARSCWS_V6\\-DACCITN.RUN",
+            dataSetName: "dsTarscBookingAccommodationItinerary",
+            tableName: "dtAccommodationItinerary",
+            fileNumber: fileNumber,
+            describedAs: "accommodation");
 }

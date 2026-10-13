@@ -11,6 +11,9 @@ public interface IRailRepository
 {
     Task<IEnumerable<Rail>> GetRailsForFileNo(string fileNo);
     Task<bool> InsertRails(IEnumerable<Rail> items, string fileNumber);
+
+    /// <summary>Takes every rail journeys line off the file, and says how many went.</summary>
+    Task<int> DeleteRails(string fileNumber);
 }
 
 public class RailRepository(ILogger<BookingRepository> logger,
@@ -67,4 +70,19 @@ public class RailRepository(ILogger<BookingRepository> logger,
             throw;
         }
     }
+
+    /// <summary>
+    /// Takes every rail journeys line off the booking's file. See <see cref="ItineraryLines"/> for why this
+    /// reads before it deletes.
+    /// </summary>
+    public Task<int> DeleteRails(string fileNumber) =>
+        ItineraryLines.Delete<RailRecord>(
+            client,
+            context,
+            readRunFile: "TARSCWS_V6\\-ITINRAI.RUN",
+            deleteRunFile: "TARSCWS_V6\\-DRAIITN.RUN",
+            dataSetName: "dsTarscBookingRailItinerary",
+            tableName: "dtRailItinerary",
+            fileNumber: fileNumber,
+            describedAs: "rail journeys");
 }

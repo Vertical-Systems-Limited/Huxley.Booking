@@ -11,6 +11,9 @@ public interface IFlightRepository
 {
     Task<IEnumerable<Flight>> GetFlightsByFileNo(string fileNo);
     Task<bool> InsertFlights(IEnumerable<Flight> items, string fileNumber);
+
+    /// <summary>Takes every flights line off the file, and says how many went.</summary>
+    Task<int> DeleteFlights(string fileNumber);
 }
 
 public class FlightRepository(ILogger<BookingRepository> logger,
@@ -70,4 +73,19 @@ public class FlightRepository(ILogger<BookingRepository> logger,
             throw;
         }
     }
+
+    /// <summary>
+    /// Takes every flights line off the booking's file. See <see cref="ItineraryLines"/> for why this
+    /// reads before it deletes.
+    /// </summary>
+    public Task<int> DeleteFlights(string fileNumber) =>
+        ItineraryLines.Delete<FlightRecord>(
+            client,
+            context,
+            readRunFile: "TARSCWS_V6\\-ITINFLI.RUN",
+            deleteRunFile: "TARSCWS_V6\\-DFLIITN.RUN",
+            dataSetName: "dsTarscBookingFlightItinerary",
+            tableName: "dtFlightItinerary",
+            fileNumber: fileNumber,
+            describedAs: "flights");
 }

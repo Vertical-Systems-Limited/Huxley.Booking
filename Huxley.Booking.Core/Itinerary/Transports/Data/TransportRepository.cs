@@ -11,6 +11,9 @@ public interface ITransportRepository
 {
     Task<IEnumerable<Transport>> GetTransportsForFileNo(string fileNo);
     Task<bool> InsertTransports(IEnumerable<Transport> items, string fileNumber);
+
+    /// <summary>Takes every transport legs line off the file, and says how many went.</summary>
+    Task<int> DeleteTransports(string fileNumber);
 }
 
 public class TransportRepository(ILogger<BookingRepository> logger,
@@ -67,4 +70,19 @@ public class TransportRepository(ILogger<BookingRepository> logger,
             throw;
         }
     }
+
+    /// <summary>
+    /// Takes every transport legs line off the booking's file. See <see cref="ItineraryLines"/> for why this
+    /// reads before it deletes.
+    /// </summary>
+    public Task<int> DeleteTransports(string fileNumber) =>
+        ItineraryLines.Delete<TransportRecord>(
+            client,
+            context,
+            readRunFile: "TARSCWS_V6\\-ITINTRP.RUN",
+            deleteRunFile: "TARSCWS_V6\\-DTRPITN.RUN",
+            dataSetName: "dsTarscBookingTransportItinerary",
+            tableName: "dtTransportItinerary",
+            fileNumber: fileNumber,
+            describedAs: "transport legs");
 }
