@@ -77,7 +77,8 @@ public class CreateBooking(
             var added = await mediator.Send(new AddItineraryToBookingRequest
             {
                 FileNumber = newFileNumber,
-                Itinerary = request.Booking.Itinerary ?? []
+                Itinerary = request.Booking.Itinerary ?? [],
+                Initials = request.Booking.AgentInitials ?? ""
             }, cancellationToken);
 
             failures.AddRange(added.Value?.FailedItemTypes ?? ["itinerary"]);

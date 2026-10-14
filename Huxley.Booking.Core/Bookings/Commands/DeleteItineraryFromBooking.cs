@@ -7,6 +7,7 @@ using Huxley.Booking.Core.Itinerary.Cruises.CruiseItineraries.Data;
 using Huxley.Booking.Core.Itinerary.ExtraNotes.Data;
 using Huxley.Booking.Core.Itinerary.Flights.Data;
 using Huxley.Booking.Core.Itinerary.Rails.Data;
+using Huxley.Booking.Core.Itinerary.ResortTaxes.Data;
 using Huxley.Booking.Core.Itinerary.Transfers.Data;
 using Huxley.Booking.Core.Itinerary.Transports.Data;
 using Huxley.Core;
@@ -18,12 +19,17 @@ namespace Huxley.Booking.Core.Bookings.Commands;
 /// <summary>
 /// Takes a booking's itinerary lines off its TARSC file, leaving the file itself alone.
 ///
-/// Only the itinerary. The booking, its passengers and its costs are untouched — in TARSC the costs are
-/// not tied to the itinerary, so clearing the lines does not disturb what the booking is worth.
+/// The booking, its passengers and its costs are untouched — in TARSC the costs are not tied to the
+/// itinerary, so clearing the lines does not disturb what the booking is worth.
 ///
-/// It deletes only the types that can be added back (<see cref="AddItineraryToBooking"/>). Excursions,
-/// parking, restaurants, ferries read as their own type and surface sectors can be read from TARSC but not
-/// written, so removing them would lose them for good with no way to restore them.
+/// Resort tax goes too, which is the one thing here TARSC does not keep among the itinerary: it lives
+/// under Add &gt; Resort Tax on the booking. It comes off anyway because it comes from the itinerary —
+/// the taxes are entered against a hotel stay — so leaving it would mean a re-sync added the current
+/// taxes on top of the old ones and the booking collected another tax with every edit.
+///
+/// It deletes only what can be added back (<see cref="AddItineraryToBooking"/>). Excursions, parking,
+/// restaurants, ferries read as their own type and surface sectors can be read from TARSC but not written,
+/// so removing them would lose them for good with no way to restore them.
 ///
 /// Each type is attempted whatever the ones before it did, and the ones that failed are named. A file left
 /// half cleared is visible and fixable; one abandoned halfway through is neither.
@@ -39,7 +45,8 @@ public class DeleteItineraryFromBooking(
     IRailRepository rails,
     ICruiseDetailsRepository cruiseDetails,
     ICruiseItineraryRepository cruiseItineraries,
-    IExtraNoteRepository extraNotes
+    IExtraNoteRepository extraNotes,
+    IResortTaxRepository resortTaxes
     )
     : IRequestHandler<DeleteItineraryFromBookingRequest, Result<DeleteItineraryFromBookingResponse>>
 {
@@ -63,6 +70,11 @@ public class DeleteItineraryFromBooking(
         deleted += await Remove("cruise", () => cruiseDetails.DeleteCruiseDetails(file));
         deleted += await Remove("cruise itinerary", () => cruiseItineraries.DeleteCruiseItineraries(file));
         deleted += await Remove("extra notes", () => extraNotes.DeleteExtraNotes(file));
+
+        // Removed with the itinerary even though TARSC keeps it elsewhere, because it comes from the
+        // itinerary: the taxes are entered against a hotel stay. Leaving them would mean a re-sync added
+        // the current ones on top of the previous ones and the booking collected a tax per edit.
+        deleted += await Remove("resort tax", () => resortTaxes.DeleteResortTaxes(file));
 
         return failures.Count == 0
             ? DeleteItineraryFromBookingResponse.CreateSuccess(deleted)

@@ -17,7 +17,12 @@ using Huxley.Itinerary.Domain.CarHires.Contracts;
 using Huxley.Itinerary.Domain.Cruises.Contracts;
 using Huxley.Itinerary.Domain.ExtraNotes.Contracts;
 using Huxley.Itinerary.Domain.Flights.Contracts;
+using Huxley.Booking.Core.Itinerary.ResortTaxes.Queries;
+using Huxley.Itinerary.Domain.Groups.Contracts;
+using Huxley.Itinerary.Domain.Packages.Contracts;
 using Huxley.Itinerary.Domain.Rails.Contracts;
+using Huxley.Itinerary.Domain.Taxes;
+using Huxley.Itinerary.Domain.Taxes.Contracts;
 using Huxley.Itinerary.Domain.Transfers.Contracts;
 using MediatR;
 using Microsoft.Extensions.Logging;
@@ -49,7 +54,7 @@ public class AddItineraryToBooking(
 
         try
         {
-            var failed = await Write(request.Itinerary ?? [], request.FileNumber, cancellationToken);
+            var failed = await Write(request.Itinerary ?? [], request.FileNumber, request.Initials ?? "", cancellationToken);
 
             return failed.Length == 0
                 ? AddItineraryToBookingResponse.CreateSuccess()
@@ -67,7 +72,7 @@ public class AddItineraryToBooking(
     /// point, so a failure here cannot be undone — each type is attempted and the ones that failed are
     /// named, rather than abandoning the rest and leaving an emptier file than necessary.
     /// </summary>
-    private async Task<string[]> Write(ItineraryItemDto[] items, string fileNumber, CancellationToken cancellationToken)
+    private async Task<string[]> Write(ItineraryItemDto[] items, string fileNumber, string initials, CancellationToken cancellationToken)
     {
         if (items.Length == 0)
             return [];
@@ -100,6 +105,17 @@ public class AddItineraryToBooking(
         await WriteType(items.OfType<ExtraNoteDto>().Select(d => d.ToDomain()).ToArray(), "extra notes",
             list => new InsertExtraNoteForBookingRequest { FileNumber = fileNumber, ExtraNotes = list });
 
+        // Not an itinerary line: TARSC files resort tax under Add > Resort Tax on the booking. It travels
+        // with the itinerary because that is where it is entered — against a hotel stay — so it is sent
+        // here with the rest rather than being a separate step a caller could forget.
+        await WriteType(ResortTaxesIn(items), "resort tax",
+            list => new InsertResortTaxForBookingRequest
+            {
+                FileNumber = fileNumber,
+                Taxes = list,
+                Initials = initials
+            });
+
         return failures.ToArray();
 
         async Task WriteType<TDomain, TResponse>(
@@ -116,6 +132,34 @@ public class AddItineraryToBooking(
                 failures.Add(describedAs);
         }
     }
+
+    /// <summary>
+    /// Every resort tax on the itinerary, wherever it is entered.
+    ///
+    /// The editor collects taxes against a hotel stay, so they arrive on an accommodation. A package
+    /// keeps its own taxes but the Web maps them onto the package's nested accommodation, so both end up
+    /// in the same place and are read the same way.
+    ///
+    /// Nested items are flattened, which the itinerary line writes above deliberately do not do — they
+    /// read only the top level. That is a known gap for the lines themselves; there is no reason to
+    /// reproduce it here and lose a package's tax as well as its lines.
+    /// </summary>
+    private static Tax[] ResortTaxesIn(IEnumerable<ItineraryItemDto> items) =>
+        Flatten(items)
+            .SelectMany(item => item switch
+            {
+                AccommodationDto accommodation => accommodation.Taxes ?? [],
+                PackageDto { Accommodation: not null } package => package.Accommodation.Taxes ?? [],
+                _ => []
+            })
+            .Select(tax => tax.MapToDomain())
+            .ToArray();
+
+    /// <summary>Items with the contents of any group folded in alongside them.</summary>
+    private static IEnumerable<ItineraryItemDto> Flatten(IEnumerable<ItineraryItemDto> items) =>
+        (items ?? []).SelectMany(item => item is GroupDto { Items: not null } group
+            ? new[] { item }.Concat(Flatten(group.Items))
+            : [item]);
 }
 
 public class AddItineraryToBookingResponse
@@ -159,6 +203,9 @@ public class AddItineraryToBookingResponse
 public class AddItineraryToBookingRequest : IRequest<Result<AddItineraryToBookingResponse>>
 {
     public string FileNumber { get; set; }
+
+    /// <summary>The agent the booking is made under. Recorded against each resort tax, as the cost lines do.</summary>
+    public string Initials { get; set; }
 
     /// <summary>
     /// The itinerary as the Domain holds it. An empty itinerary is accepted and does nothing — a trip with
