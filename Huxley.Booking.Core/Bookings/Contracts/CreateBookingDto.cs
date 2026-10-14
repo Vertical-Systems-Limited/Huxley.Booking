@@ -39,6 +39,21 @@ public class CreateBookingDto
     public string DpaFlag2 { get; set; }
 
     /// <summary>
+    /// When each consent was last put to the customer, as "yyyy-MM-dd". Blank where it was never asked,
+    /// and then nothing is written.
+    ///
+    /// Separate from the flags because TARSC keeps them separately: the booking write takes the answers,
+    /// and each date is set afterwards by its own call. Sent together here so a caller does not have to
+    /// know that.
+    ///
+    /// An answer with no date against it is what these solve — a consent given this morning and one
+    /// given three years ago look identical on the booking otherwise, which is the thing an audit asks
+    /// about.
+    /// </summary>
+    public string DpaDate1 { get; set; }
+    public string DpaDate2 { get; set; }
+
+    /// <summary>
     /// How the customer prefers to be written to, as the single-character code TARSC stores
     /// (dtBooking.PreferredMailingType is MaxLength 1). Blank when the caller does not know, which leaves
     /// the booking as TARSC would have had it anyway.

@@ -2,6 +2,7 @@
 using Huxley.Booking.Core.Agents.Data;
 using Huxley.Booking.Core.AnalysisCodes.Caching;
 using Huxley.Booking.Core.Bookings.Contracts;
+using Huxley.Booking.Core.Helpers;
 using Huxley.Core.LegacyHelpers;
 using Huxley.Hosting.Core;
 using Huxley.Hosting.Core.Data;
@@ -16,6 +17,12 @@ public interface IBookingRepository
     Task<string> InsertBooking(CreateBookingDto booking);
     Task<BookingViewDto> GetBookingByFileNo(string fileNo);
     Task<bool> ConfirmBooking(string fileNumber);
+
+    /// <summary>
+    /// Records when a data protection question was last put to the customer. 1 is marketing, 2 is third
+    /// party, matching the two flags on the booking.
+    /// </summary>
+    Task<bool> UpdateDpaDate(string fileNumber, int questionNumber, DateTime askedAt);
 }
 
 public class BookingRepository(
@@ -98,6 +105,46 @@ public class BookingRepository(
         catch (Exception e)
         {
             logger.LogError(e, "Failed to get booking by file number {FileNo}", fileNo);
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Records when a data protection question was last put to the customer.
+    ///
+    /// A call of its own per question, because that is what TARSC offers: -CREATEF takes the answers —
+    /// DataProtectionFlag1 and 2 — but nothing on the booking write carries their dates, and -DPADATE
+    /// sets one question at a time.
+    ///
+    /// Without it the answers reached TARSC with no date against them, so a consent taken this morning
+    /// and one taken three years ago looked identical on the booking — which is the thing an audit asks
+    /// about.
+    /// </summary>
+    public async Task<bool> UpdateDpaDate(string fileNumber, int questionNumber, DateTime askedAt)
+    {
+        try
+        {
+            var inputXml =
+                $"<ROOT><BOOKING_REFERENCE>{fileNumber}</BOOKING_REFERENCE>" +
+                $"<DPA_QUESTION_NUMBER>{questionNumber}</DPA_QUESTION_NUMBER>" +
+                $"<DPA_DATE>{askedAt.ToTarscDate()}</DPA_DATE></ROOT>";
+
+            var result = await client.ExecuteRunFile(
+                context.Tenant.TarscServerAddress,
+                context.Tenant.TarscServerPort,
+                "TARSCWS_V6\\-DPADATE.RUN",
+                inputXml
+            );
+
+            if (result.ErrorOccurred)
+                throw new Exception($"Error occurred while setting DPA date {questionNumber}: " + result.Message);
+
+            return true;
+        }
+        catch (Exception e)
+        {
+            logger.LogError(e, "Failed setting DPA date {QuestionNumber} on booking {FileNo}",
+                questionNumber, fileNumber);
             throw;
         }
     }

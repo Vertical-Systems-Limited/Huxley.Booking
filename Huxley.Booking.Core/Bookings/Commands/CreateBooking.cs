@@ -1,4 +1,5 @@
-﻿using FluentValidation;
+﻿using System.Globalization;
+using FluentValidation;
 using FluentValidation.Results;
 using Huxley.Booking.Core.Bookings.Contracts;
 using Huxley.Booking.Core.Bookings.Data;
@@ -89,9 +90,46 @@ public class CreateBooking(
             failures.Add("itinerary");
         }
 
+        // After the file exists, because TARSC sets each one by its own call against the booking. Both
+        // are attempted whatever the other does: a missing date is a gap in the audit trail, not a reason
+        // to report a booking that exists as a failure.
+        await SetDpaDate(1, request.Booking.DpaDate1, newFileNumber, failures);
+        await SetDpaDate(2, request.Booking.DpaDate2, newFileNumber, failures);
+
         return failures.Count == 0
             ? CreateBookingResponse.CreateSuccess(newFileNumber)
             : CreateBookingResponse.CreatePartialSuccess(newFileNumber, failures.ToArray());
+    }
+
+    /// <summary>
+    /// Records when one consent was last asked, where the caller knows.
+    ///
+    /// A blank date is skipped rather than sent: a consent nobody has ever asked has no date, and TARSC
+    /// would read an empty one as the year zero.
+    /// </summary>
+    private async Task SetDpaDate(int questionNumber, string? date, string fileNumber, List<string> failures)
+    {
+        if (string.IsNullOrWhiteSpace(date))
+            return;
+
+        if (!DateTime.TryParse(date, CultureInfo.InvariantCulture, DateTimeStyles.None, out var askedAt))
+        {
+            logger.LogWarning("Could not read the DPA date {Date} for question {QuestionNumber} on " +
+                              "booking {FileNumber}, so it was not recorded", date, questionNumber, fileNumber);
+            failures.Add($"marketing consent date {questionNumber}");
+            return;
+        }
+
+        try
+        {
+            await bookingRepository.UpdateDpaDate(fileNumber, questionNumber, askedAt);
+        }
+        catch (Exception e)
+        {
+            logger.LogError(e, "Failed recording DPA date {QuestionNumber} on booking {FileNumber}",
+                questionNumber, fileNumber);
+            failures.Add($"marketing consent date {questionNumber}");
+        }
     }
 }
 
