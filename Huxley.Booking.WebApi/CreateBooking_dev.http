@@ -48,8 +48,8 @@ X-VSL-ApiAuth: {{Huxley_Metering_TestApi_ApiAuth}}
     "SecondaryPhoneNumber": "",
     "DpaFlag1": "Y",
     "DpaFlag2": "Y",
-    "DpaDate1": "15/10/2026",
-    "DpaDate2": "15/10/2026",
+    "DpaDate1": "2026-10-15T09:30:00",
+    "DpaDate2": "2026-10-15T09:30:00",
     "PreferredMailingType": "E",
     "Passengers": [
       {
