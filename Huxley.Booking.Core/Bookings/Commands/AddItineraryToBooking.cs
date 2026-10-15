@@ -4,6 +4,7 @@ using Huxley.Booking.Core.Itinerary;
 using Huxley.Booking.Core.Itinerary.Accommodations.Queries;
 using Huxley.Booking.Core.Itinerary.CarHires.Queries;
 using Huxley.Booking.Core.Itinerary.Cruises.Queries;
+using Huxley.Booking.Core.Itinerary.Excursions.Queries;
 using Huxley.Booking.Core.Itinerary.ExtraNotes.Queries;
 using Huxley.Booking.Core.Itinerary.Flights.Queries;
 using Huxley.Booking.Core.Itinerary.Rails.Queries;
@@ -16,6 +17,7 @@ using Huxley.Itinerary.Domain.Accommodations.Contracts;
 using Huxley.Itinerary.Domain.CarHires.Contracts;
 using Huxley.Itinerary.Domain.Cruises.Contracts;
 using Huxley.Itinerary.Domain.ExtraNotes.Contracts;
+using Huxley.Itinerary.Domain.Extras.Contracts;
 using Huxley.Itinerary.Domain.Flights.Contracts;
 using Huxley.Booking.Core.Itinerary.ResortTaxes.Queries;
 using Huxley.Itinerary.Domain.Groups.Contracts;
@@ -106,11 +108,14 @@ public class AddItineraryToBooking(
         await WriteType(lines.OfType<CruiseDto>().Select(d => d.ToDomain()).ToArray(), "cruise",
             list => new InsertCruiseForBookingRequest { FileNumber = fileNumber, Cruises = list });
 
-        // ExtraNoteDto, not ExtraDto: a Domain type from Deprecating/ that the current editor never
-        // produces, so this writes nothing from a Huxley itinerary. The editor's own "extra" is an
-        // ExtraDto, and TARSC files one of those as an EXCURSION (-AEXCITN.RUN), which this service has
-        // no write for yet — ExcursionRepository only reads. Adding it also means adding the matching
-        // delete, or every re-sync would leave the extras on the file twice.
+        // The editor's extras. TARSC has no extra line of its own and files one as an excursion, as the
+        // legacy CRM's export always did — see ExcursionRecordExtensions.MapFromExtras. Until this, extras
+        // reached TARSC as nothing: the only write that looked like it covered them was the one below.
+        await WriteType(lines.OfType<ExtraDto>().Select(d => d.ToDomain()).ToArray(), "extras",
+            list => new InsertExtrasForBookingRequest { FileNumber = fileNumber, Extras = list });
+
+        // Not the editor's extras, despite the name. ExtraNoteDto is a Domain type from Deprecating/ that
+        // the current editor never produces, kept so an itinerary holding one still writes it.
         await WriteType(lines.OfType<ExtraNoteDto>().Select(d => d.ToDomain()).ToArray(), "extra notes",
             list => new InsertExtraNoteForBookingRequest { FileNumber = fileNumber, ExtraNotes = list });
 

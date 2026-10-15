@@ -23,6 +23,9 @@ internal static class ItineraryLines
     /// type — TARSC names them symmetrically, so accommodation reads with -ITINACC and deletes with
     /// -DACCITN. The dataset and table names must be the same ones the type's insert uses, because the run
     /// files read the rows out of the XML by those names.
+    ///
+    /// <paramref name="ignoreProperties"/> is for a record that carries more than the dataset does — fields
+    /// the read run file returns that the delete one does not take. Left out, every property is sent.
     /// </summary>
     public static async Task<int> Delete<TRecord>(
         IHuxleyVslRuntimeApiClient client,
@@ -32,13 +35,16 @@ internal static class ItineraryLines
         string dataSetName,
         string tableName,
         string fileNumber,
-        string describedAs) where TRecord : new()
+        string describedAs,
+        string[] ignoreProperties = null) where TRecord : new()
     {
         var existing = await Read<TRecord>(client, context, readRunFile, fileNumber, describedAs);
         if (existing.Count == 0)
             return 0;
 
-        var xml = existing.ToDataSet(dataSetName: dataSetName, tableName: tableName).GetXml();
+        var xml = existing
+            .ToDataSet(dataSetName: dataSetName, tableName: tableName, ignoreProperties: ignoreProperties)
+            .GetXml();
 
         var result = await client.ExecuteRunFile(
             context.Tenant.TarscServerAddress,

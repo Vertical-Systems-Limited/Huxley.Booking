@@ -4,6 +4,7 @@ using Huxley.Booking.Core.Itinerary.Accommodations.Data;
 using Huxley.Booking.Core.Itinerary.CarHires.Data;
 using Huxley.Booking.Core.Itinerary.Cruises.CruiseDetails.Data;
 using Huxley.Booking.Core.Itinerary.Cruises.CruiseItineraries.Data;
+using Huxley.Booking.Core.Itinerary.Excursions.Data;
 using Huxley.Booking.Core.Itinerary.ExtraNotes.Data;
 using Huxley.Booking.Core.Itinerary.Flights.Data;
 using Huxley.Booking.Core.Itinerary.Rails.Data;
@@ -27,9 +28,14 @@ namespace Huxley.Booking.Core.Bookings.Commands;
 /// the taxes are entered against a hotel stay — so leaving it would mean a re-sync added the current
 /// taxes on top of the old ones and the booking collected another tax with every edit.
 ///
-/// It deletes only what can be added back (<see cref="AddItineraryToBooking"/>). Excursions, parking,
-/// restaurants, ferries read as their own type and surface sectors can be read from TARSC but not written,
-/// so removing them would lose them for good with no way to restore them.
+/// It deletes only what can be added back (<see cref="AddItineraryToBooking"/>). Parking, restaurants,
+/// ferries read as their own type and surface sectors can be read from TARSC but not written by this
+/// service, so removing them would lose them for good with no way to restore them.
+///
+/// Excursions used to be on that list, and were never cleared. They are cleared now because the editor's
+/// extras are written as excursions — and anything added on a re-sync without also being cleared ends up
+/// on the file again with every edit. The usual consequence of clearing applies: an excursion typed
+/// straight into TARSC goes on the next re-sync, as an accommodation typed straight into TARSC always has.
 ///
 /// Each type is attempted whatever the ones before it did, and the ones that failed are named. A file left
 /// half cleared is visible and fixable; one abandoned halfway through is neither.
@@ -45,6 +51,7 @@ public class DeleteItineraryFromBooking(
     IRailRepository rails,
     ICruiseDetailsRepository cruiseDetails,
     ICruiseItineraryRepository cruiseItineraries,
+    IExcursionRepository excursions,
     IExtraNoteRepository extraNotes,
     IResortTaxRepository resortTaxes
     )
@@ -69,6 +76,7 @@ public class DeleteItineraryFromBooking(
         deleted += await Remove("rail journeys", () => rails.DeleteRails(file));
         deleted += await Remove("cruise", () => cruiseDetails.DeleteCruiseDetails(file));
         deleted += await Remove("cruise itinerary", () => cruiseItineraries.DeleteCruiseItineraries(file));
+        deleted += await Remove("extras", () => excursions.DeleteExcursions(file));
         deleted += await Remove("extra notes", () => extraNotes.DeleteExtraNotes(file));
 
         // Removed with the itinerary even though TARSC keeps it elsewhere, because it comes from the
