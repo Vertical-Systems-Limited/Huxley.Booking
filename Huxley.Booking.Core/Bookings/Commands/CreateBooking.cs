@@ -115,6 +115,22 @@ public class CreateBooking(
         await SetDpaDate(1, request.Booking.DpaDate1, newFileNumber, failures);
         await SetDpaDate(2, request.Booking.DpaDate2, newFileNumber, failures);
 
+        // The List Amends note, where the caller sent one — the CRM handoff's says which quote, customer and
+        // brand the booking came from. Last, and reported on its own if it fails: everything that matters to
+        // the booking itself is already on the file by now.
+        if (!string.IsNullOrWhiteSpace(request.Booking.AmendmentNote))
+        {
+            try
+            {
+                await bookingRepository.AddAmendmentNote(newFileNumber, request.Booking.AgentInitials, request.Booking.AmendmentNote);
+            }
+            catch (Exception e)
+            {
+                logger.LogError(e, "Failed adding the List Amends note to booking {FileNumber}", newFileNumber);
+                failures.Add("list amends note");
+            }
+        }
+
         return failures.Count == 0
             ? CreateBookingResponse.CreateSuccess(newFileNumber)
             : CreateBookingResponse.CreatePartialSuccess(newFileNumber, failures.ToArray());

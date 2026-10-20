@@ -23,6 +23,9 @@ public interface IBookingRepository
     /// party, matching the two flags on the booking.
     /// </summary>
     Task<bool> UpdateDpaDate(string fileNumber, int questionNumber, DateTime askedAt);
+
+    /// <summary>Adds one note to the booking's List Amends. See <see cref="BookingRepository.AddAmendmentNote"/>.</summary>
+    Task AddAmendmentNote(string fileNumber, string initials, string text);
 }
 
 public class BookingRepository(
@@ -147,6 +150,29 @@ public class BookingRepository(
                 questionNumber, fileNumber);
             throw;
         }
+    }
+
+    /// <summary>
+    /// Adds one note to the booking's List Amends, through -AAMNLST.RUN — the run file the TARSC web service's
+    /// fnAddBookingAmendmentList uses, with the dataset it takes.
+    ///
+    /// What the CRM handoff sends here is which quote, customer and brand the booking came from, which is
+    /// how anyone in TARSC finds the CRM records behind a file. The CRM's own export always wrote that note.
+    /// </summary>
+    public async Task AddAmendmentNote(string fileNumber, string initials, string text)
+    {
+        var xml = new[] { AmendmentRecord.Note(fileNumber, initials, text, DateTime.Now) }
+            .ToDataSet(dataSetName: "dsTarscBookingAmendmentList", tableName: "dtAmendment")
+            .GetXml();
+
+        var result = await client.ExecuteRunFile(
+            context.Tenant.TarscServerAddress,
+            context.Tenant.TarscServerPort,
+            "TARSCWS_V6\\-AAMNLST.RUN",
+            xml);
+
+        if (result.ErrorOccurred)
+            throw new Exception($"Error occurred while adding a List Amends note to booking {fileNumber}: " + result.Message);
     }
 
     public async Task<bool> ConfirmBooking(string fileNumber)

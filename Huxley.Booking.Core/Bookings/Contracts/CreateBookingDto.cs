@@ -65,7 +65,12 @@ public class CreateBookingDto
     public CreateCostDto[] Costs { get; set; }
     
     public ItineraryItemDto[] Itinerary { get; set; }
-    
+
+    /// <summary>
+    /// A note for the file's List Amends, written once the file exists — the CRM handoff sends which quote,
+    /// customer and brand the booking came from. Blank writes nothing. TARSC holds 72 characters.
+    /// </summary>
+    public string AmendmentNote { get; set; }
 }
 
 
