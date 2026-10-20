@@ -51,14 +51,33 @@ public class CreateBooking(
         // number always comes back.
         var failures = new List<string>();
 
+        var costsAdded = false;
         try
         {
             await costRepository.InsertCosts(request.Booking, newFileNumber);
+            costsAdded = true;
         }
         catch (Exception e)
         {
             logger.LogError(e, "Failed adding the costs to booking {FileNumber}", newFileNumber);
             failures.Add("costs");
+        }
+
+        // What TARSC itself does after costs go on: payments to the suppliers, then the balance due date.
+        // Only after costs that went on — the web service never reaches them when adding the costs fails —
+        // and reported on their own, so a booking whose costs are there but whose supplier payments are not
+        // says exactly that.
+        if (costsAdded)
+        {
+            try
+            {
+                await costRepository.RunCostHousekeeping(newFileNumber);
+            }
+            catch (Exception e)
+            {
+                logger.LogError(e, "Failed the cost housekeeping on booking {FileNumber}", newFileNumber);
+                failures.Add("supplier payments");
+            }
         }
 
         try

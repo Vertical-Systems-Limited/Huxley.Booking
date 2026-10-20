@@ -11,6 +11,12 @@ public interface ICostRepository
 {
     Task<bool> InsertCosts(CreateBookingDto booking, string fileNumber);
     Task<IEnumerable<CostViewDto>> GetCostsForFileNo(string fileNo);
+
+    /// <summary>
+    /// What TARSC does after costs are added: payments to the companies on the cost list, then the balance
+    /// due date. See <see cref="CostRepository.RunCostHousekeeping"/>.
+    /// </summary>
+    Task RunCostHousekeeping(string fileNumber);
 }
 
 public class CostRepository(
@@ -38,6 +44,38 @@ public class CostRepository(
             throw new Exception("Error occurred while inserting costs: " + result.Message);
 
         return await Task.FromResult(true);
+    }
+
+    /// <summary>
+    /// The two run files the TARSC web service calls every time it adds costs (fnInsertBookingCostList in
+    /// Vertical.Tarsc.WebService), which this service skipped by going to -ADDCOST.RUN directly:
+    ///
+    ///   -AUTOMRK.RUN  housekeeping for payments to the companies on the cost list. Without it the costs are
+    ///                 on the file but the payments to those suppliers are not set up.
+    ///   -CKDUEDT.RUN  moves the balance due date to the earliest any of those companies needs, where the
+    ///                 tenant has flag 55 set. It decides that itself, so it is always called.
+    ///
+    /// Same order as the web service. Throws on the first that fails, naming it.
+    /// </summary>
+    public async Task RunCostHousekeeping(string fileNumber)
+    {
+        var inputXml = $"<ROOT><BOOKING_REFERENCE>{fileNumber.Trim()}</BOOKING_REFERENCE></ROOT>";
+
+        foreach (var (runFile, describedAs) in new[]
+                 {
+                     ("TARSCWS_V6\\-AUTOMRK.RUN", "setting up payments to the suppliers"),
+                     ("TARSCWS_V6\\-CKDUEDT.RUN", "checking the balance due date")
+                 })
+        {
+            var result = await client.ExecuteRunFile(
+                context.Tenant.TarscServerAddress,
+                context.Tenant.TarscServerPort,
+                runFile,
+                inputXml);
+
+            if (result.ErrorOccurred)
+                throw new Exception($"Error occurred while {describedAs} on booking {fileNumber}: {result.Message}");
+        }
     }
 
     public async Task<IEnumerable<CostViewDto>> GetCostsForFileNo(string fileNo)
