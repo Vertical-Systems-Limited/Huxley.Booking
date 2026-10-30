@@ -1,4 +1,5 @@
 ﻿using Huxley.Booking.Core.Bookings.Contracts;
+using Huxley.Booking.Core.Helpers;
 
 namespace Huxley.Booking.Core.Bookings.Data;
 
@@ -19,6 +20,13 @@ public class BookingRecord
     public string Duration { get; set; }
     public string LeadCompanyReference { get; set; }
     public string SubReference { get; set; }
+
+    /// <summary>
+    /// The lead company's brochure, at most 10 characters in dsTarscBooking. The CRM's export sent "NONE" when
+    /// the quote had none (TarscPackageBookingMapping), and left out entirely TARSC filled in a default letter
+    /// of its own, which agents read as a brochure code nobody chose (Faye's #105, Tracy's #113 and #115).
+    /// </summary>
+    public string BrochureCode { get; set; }
 
     // Page 2
     public string Hotel { get; set; }
@@ -61,6 +69,7 @@ public class BookingRecord
             Duration = dto.Duration,
             LeadCompanyReference = dto.Reference1,
             SubReference = dto.Reference2,
+            BrochureCode = string.IsNullOrWhiteSpace(dto.BrochureCode) ? "NONE" : dto.BrochureCode.Trim().TrimLength(10),
             Hotel = dto.HotelName,
             Board = dto.BoardBasis,
             AccommodationRemark1 = dto.RoomType,

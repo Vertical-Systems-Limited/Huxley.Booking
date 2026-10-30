@@ -21,6 +21,9 @@ public class CreateBookingDto
     public string Reference1 { get; set; }
     public string Reference2 { get; set; }
 
+    /// <summary>The lead supplier's brochure code. Blank goes to TARSC as "NONE", as the CRM's export sent it.</summary>
+    public string BrochureCode { get; set; }
+
     // Page 2
     public string HotelName { get; set; }
     public string BoardBasis { get; set; }
