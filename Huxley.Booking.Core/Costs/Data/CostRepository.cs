@@ -50,12 +50,13 @@ public class CostRepository(
     /// The two run files the TARSC web service calls every time it adds costs (fnInsertBookingCostList in
     /// Vertical.Tarsc.WebService), which this service skipped by going to -ADDCOST.RUN directly:
     ///
-    ///   -AUTOMRK.RUN  housekeeping for payments to the companies on the cost list. Without it the costs are
-    ///                 on the file but the payments to those suppliers are not set up.
     ///   -CKDUEDT.RUN  moves the balance due date to the earliest any of those companies needs, where the
     ///                 tenant has flag 55 set. It decides that itself, so it is always called.
+    ///   -AUTOMRK.RUN  housekeeping for payments to the companies on the cost list. Without it the costs are
+    ///                 on the file but the payments to those suppliers are not set up.
     ///
-    /// Same order as the web service. Throws on the first that fails, naming it.
+    /// Same order as the web service: fnInsertBookingCostList checks the balance due date first, then marks
+    /// the payments. Throws on the first that fails, naming it.
     /// </summary>
     public async Task RunCostHousekeeping(string fileNumber)
     {
@@ -63,8 +64,8 @@ public class CostRepository(
 
         foreach (var (runFile, describedAs) in new[]
                  {
-                     ("TARSCWS_V6\\-AUTOMRK.RUN", "setting up payments to the suppliers"),
-                     ("TARSCWS_V6\\-CKDUEDT.RUN", "checking the balance due date")
+                     ("TARSCWS_V6\\-CKDUEDT.RUN", "checking the balance due date"),
+                     ("TARSCWS_V6\\-AUTOMRK.RUN", "setting up payments to the suppliers")
                  })
         {
             var result = await client.ExecuteRunFile(
