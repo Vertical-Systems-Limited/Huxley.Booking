@@ -54,6 +54,9 @@ public static class AccommodationRecordExtensions
         }
     }
 
+    /// <summary>The check-in time a hotel goes to TARSC with when the itinerary gives none.</summary>
+    public static readonly TimeOnly DefaultCheckInTime = new(16, 0);
+
     public static IEnumerable<AccommodationRecord> MapFromDomain(
         IEnumerable<Accommodation> accommodations, string fileNumber)
     {
@@ -74,7 +77,9 @@ public static class AccommodationRecordExtensions
                     RoomType = room.RoomType,
                     BoardBasis = room.Board.TrimLength(44),
                     CheckInDate = accommodation.CheckInDate.ToTarscDate(),
-                    CheckInTime = accommodation.CheckInTime.ToTarscTime(),
+                    // TARSC's documents put the day's lines in time order, so a hotel with no time sorted ahead
+                    // of the flight that gets the customer there (Faye's #170). 16:00 when none was given.
+                    CheckInTime = (accommodation.CheckInTime ?? DefaultCheckInTime).ToTarscTime(),
                     CheckOutDate = accommodation.CheckOutDate.ToTarscDate(),
                     CheckOutTime = accommodation.CheckOutTime.ToTarscTime(),
                     Nights = accommodation.Nights.ToString(),
