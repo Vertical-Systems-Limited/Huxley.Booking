@@ -234,6 +234,19 @@ public class AddItineraryToBooking(
             part.CustomerNotes = Inherited(part.CustomerNotes, package.CustomerNotes);
             part.Errata = Inherited(part.Errata, package.Errata);
 
+            // A package's transfer only gets a date when the editor can work one out, and a part saved without
+            // one reached TARSC dated 01/01/0001 — on every re-sync as well (Tracy's #111). The customer is met
+            // on the day they check in, so that is the date; with neither, the line is left off rather than
+            // put on the file with a date that cannot be right.
+            if (part is TransferDto transfer && transfer.PickUpDateTime == default)
+            {
+                var checkIn = package.Accommodation?.CheckInDate ?? default;
+                if (checkIn == default)
+                    continue;
+
+                transfer.PickUpDateTime = checkIn;
+            }
+
             yield return part;
         }
 
