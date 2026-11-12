@@ -17,12 +17,14 @@ public static class CruiseRecordExtensions
         foreach (var details in detailsRecords)
         {
             var cabins = new List<CruiseCabinDto>();
-            if (!string.IsNullOrWhiteSpace(details.CabinCategory) || !string.IsNullOrWhiteSpace(details.CabinNumber))
+            if (!string.IsNullOrWhiteSpace(details.CabinCategory) || !string.IsNullOrWhiteSpace(details.CabinNumber) ||
+                !string.IsNullOrWhiteSpace(details.DiningTime))
             {
                 cabins.Add(new CruiseCabinDto
                 {
                     CabinType = details.CabinCategory ?? "",
-                    CabinNumber = details.CabinNumber ?? ""
+                    CabinNumber = details.CabinNumber ?? "",
+                    DiningOption = details.DiningTime ?? ""
                 });
             }
 
@@ -85,7 +87,8 @@ public static class CruiseRecordExtensions
                     CabinCategory = cabin?.CabinType ?? "",
                     CabinNumber = cabin?.CabinNumber ?? "",
                     DeckName = "",
-                    DiningTime = "",
+                    // The editor's dining option is free text; TARSC's DiningTime holds 11 characters.
+                    DiningTime = (cabin?.DiningOption ?? "").Trim().TrimLength(11),
                     TableSize = "",
                     Services = "",
                     FareCode = "",
