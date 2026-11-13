@@ -1,0 +1,44 @@
+@Huxley_Booking_WebApi_HostAddress = https://localhost:44353/api
+@Huxley_Metering_TestApi_ApiKey = 9be99054-1da4-4006-979c-a188b6498c9f
+@Huxley_Metering_TestApi_ApiAuth = HvNWZOFMNkya8btTqzHwFRsyK8AV6l4XKW7ULeCVp2znRFgpNBIUUiOdjMp9BJKl
+# set these to a real booking in the target runtime
+@Huxley_SupplierCode = CHANGEME
+@Huxley_SupplierRef = CHANGEME
+
+### 1. Real match - expect Successful = true, Found = true, FileNumber set
+GET {{Huxley_Booking_WebApi_HostAddress}}/bookings/GetBookingBySupplierRef?SupplierCode={{Huxley_SupplierCode}}&SupplierRef={{Huxley_SupplierRef}}
+Accept: application/json
+X-VSL-ApiKey: {{Huxley_Metering_TestApi_ApiKey}}
+X-VSL-ApiAuth: {{Huxley_Metering_TestApi_ApiAuth}}
+
+### 2. Real reference, wrong supplier code - expect Successful = true, Found = false
+GET {{Huxley_Booking_WebApi_HostAddress}}/bookings/GetBookingBySupplierRef?SupplierCode=ZZZZ&SupplierRef={{Huxley_SupplierRef}}
+Accept: application/json
+X-VSL-ApiKey: {{Huxley_Metering_TestApi_ApiKey}}
+X-VSL-ApiAuth: {{Huxley_Metering_TestApi_ApiAuth}}
+
+### 3. Unknown reference - expect Successful = true, Found = false
+GET {{Huxley_Booking_WebApi_HostAddress}}/bookings/GetBookingBySupplierRef?SupplierCode={{Huxley_SupplierCode}}&SupplierRef=NOSUCHREF999
+Accept: application/json
+X-VSL-ApiKey: {{Huxley_Metering_TestApi_ApiKey}}
+X-VSL-ApiAuth: {{Huxley_Metering_TestApi_ApiAuth}}
+
+### 4. Blank supplier code - expect Successful = false, "SupplierCode is required"
+GET {{Huxley_Booking_WebApi_HostAddress}}/bookings/GetBookingBySupplierRef?SupplierCode=&SupplierRef={{Huxley_SupplierRef}}
+Accept: application/json
+X-VSL-ApiKey: {{Huxley_Metering_TestApi_ApiKey}}
+X-VSL-ApiAuth: {{Huxley_Metering_TestApi_ApiAuth}}
+
+### 5. Reference containing & (URL-encoded as %26) - expect Found = false, no runtime XML error
+GET {{Huxley_Booking_WebApi_HostAddress}}/bookings/GetBookingBySupplierRef?SupplierCode={{Huxley_SupplierCode}}&SupplierRef=AB%26CD
+Accept: application/json
+X-VSL-ApiKey: {{Huxley_Metering_TestApi_ApiKey}}
+X-VSL-ApiAuth: {{Huxley_Metering_TestApi_ApiAuth}}
+
+### 6. Padded input (also try typing the reference in lower case) - expect the same result as test 1
+GET {{Huxley_Booking_WebApi_HostAddress}}/bookings/GetBookingBySupplierRef?SupplierCode=%20{{Huxley_SupplierCode}}%20&SupplierRef=%20{{Huxley_SupplierRef}}%20
+Accept: application/json
+X-VSL-ApiKey: {{Huxley_Metering_TestApi_ApiKey}}
+X-VSL-ApiAuth: {{Huxley_Metering_TestApi_ApiAuth}}
+
+###

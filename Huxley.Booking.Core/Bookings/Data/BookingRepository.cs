@@ -147,12 +147,15 @@ public class BookingRepository(
             // paging mirrors the legacy web app (TransactionSearchResultsList): IDENTIFIER is a
             // cursor - empty for the first page, then the Temp value of the previous page's last
             // row. PAGE_NUMBER starts at 0 and counts pages already read.
+            // the legacy web app uppercases every value it sends ("to stay consistent with old TARSC"),
+            // so do the same for the reference and the cursor
+            var runtimeRef = supplierRef.ToUpperInvariant();
             var identifier = string.Empty;
             for (var pageNumber = 0; pageNumber < SupplierRefMaxPages; pageNumber++)
             {
                 // escape the free-text values - they may contain & or <
                 var inputXml = "<ROOT>" +
-                               $"<REFERENCE_PNR>{SecurityElement.Escape(supplierRef)}</REFERENCE_PNR>" +
+                               $"<REFERENCE_PNR>{SecurityElement.Escape(runtimeRef)}</REFERENCE_PNR>" +
                                $"<PAGE_SIZE>{SupplierRefPageSize}</PAGE_SIZE>" +
                                $"<PAGE_NUMBER>{pageNumber}</PAGE_NUMBER>" +
                                $"<IDENTIFIER>{SecurityElement.Escape(identifier)}</IDENTIFIER>" +
@@ -184,7 +187,7 @@ public class BookingRepository(
                     break;
 
                 // move the cursor on to the last row of this page
-                var nextIdentifier = page[^1].Temp?.Trim() ?? string.Empty;
+                var nextIdentifier = page[^1].Temp?.Trim().ToUpperInvariant() ?? string.Empty;
 
                 // if the cursor didn't move, the runtime isn't paging - stop rather than re-read the same rows
                 if(nextIdentifier.Length == 0 || nextIdentifier == identifier)
