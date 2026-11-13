@@ -1,4 +1,5 @@
 ﻿using System.Data;
+using System.Security;
 using Huxley.Booking.Core.Agents.Data;
 using Huxley.Booking.Core.AnalysisCodes.Caching;
 using Huxley.Booking.Core.Bookings.Contracts;
@@ -16,6 +17,7 @@ public interface IBookingRepository
     Task<string> InsertBooking(CreateBookingDto booking);
     Task<BookingViewDto> GetBookingByFileNo(string fileNo);
     Task<bool> ConfirmBooking(string fileNumber);
+    Task<FindFileBySupplierRefDto> GetFileNoBySupplierRef(string supplierCode, string supplierRef);
 }
 
 public class BookingRepository(
@@ -27,6 +29,10 @@ public class BookingRepository(
     IAgentRepository agentRepository
     ) : IBookingRepository
 {
+    // supplier reference lookup paging
+    private const int SupplierRefPageSize = 50;
+    private const int SupplierRefMaxPages = 10;
+
     public async Task<string> InsertBooking(CreateBookingDto booking)
     {
         var record = BookingRecord.MapFromDto(booking);
@@ -127,9 +133,93 @@ public class BookingRepository(
             throw;
         }
     }
+    
+    public async Task<FindFileBySupplierRefDto> GetFileNoBySupplierRef(string supplierCode, string supplierRef)
+    {
+        // trim once so the runtime query and the match below use the same values
+        supplierCode = (supplierCode ?? string.Empty).Trim();
+        supplierRef = (supplierRef ?? string.Empty).Trim();
+
+        try
+        {
+            // the runtime searches by reference only (across all suppliers), so the supplier
+            // code is matched here - walk the pages until we find it or run out of results.
+            // paging mirrors the legacy web app (TransactionSearchResultsList): IDENTIFIER is a
+            // cursor - empty for the first page, then the Temp value of the previous page's last
+            // row. PAGE_NUMBER starts at 0 and counts pages already read.
+            var identifier = string.Empty;
+            for (var pageNumber = 0; pageNumber < SupplierRefMaxPages; pageNumber++)
+            {
+                // escape the free-text values - they may contain & or <
+                var inputXml = "<ROOT>" +
+                               $"<REFERENCE_PNR>{SecurityElement.Escape(supplierRef)}</REFERENCE_PNR>" +
+                               $"<PAGE_SIZE>{SupplierRefPageSize}</PAGE_SIZE>" +
+                               $"<PAGE_NUMBER>{pageNumber}</PAGE_NUMBER>" +
+                               $"<IDENTIFIER>{SecurityElement.Escape(identifier)}</IDENTIFIER>" +
+                               "</ROOT>";
+                var result = await client.ExecuteRunFile(
+                    context.Tenant.TarscServerAddress,
+                    context.Tenant.TarscServerPort,
+                    "TARSCWS_V6\\-REFPNR.RUN",
+                    inputXml
+                );
+
+                // check for errors
+                if(result.ErrorOccurred)
+                    throw new Exception("Error occurred while looking up reference/pnr: " + result.Message);
+
+                // deserialize the output xml
+                var page = result.OutputXml.DeserializeXmlToEnumerableOf<SupplierRefLookupOutput>().ToList();
+
+                // code/ref pairs are unique, so the first match is the booking
+                // runtime fields can come back padded or in a different case, so compare loosely
+                var lookupResult = page.FirstOrDefault(x =>
+                    string.Equals(x.Company?.Trim(), supplierCode, StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(x.Reference?.Trim(), supplierRef, StringComparison.OrdinalIgnoreCase));
+                if(lookupResult != null)
+                    return FindFileBySupplierRefDto.CreateFound(lookupResult.FileNumber);
+
+                // a short page means there are no more results
+                if(page.Count < SupplierRefPageSize)
+                    break;
+
+                // move the cursor on to the last row of this page
+                var nextIdentifier = page[^1].Temp?.Trim() ?? string.Empty;
+
+                // if the cursor didn't move, the runtime isn't paging - stop rather than re-read the same rows
+                if(nextIdentifier.Length == 0 || nextIdentifier == identifier)
+                {
+                    logger.LogWarning("Supplier reference {SupplierRef} paging cursor did not advance after page {PageNumber}; stopped searching", supplierRef, pageNumber);
+                    break;
+                }
+                identifier = nextIdentifier;
+
+                if(pageNumber == SupplierRefMaxPages - 1)
+                    logger.LogWarning("Supplier reference {SupplierRef} still had results after {MaxPages} pages; stopped searching", supplierRef, SupplierRefMaxPages);
+            }
+
+            // nothing found is a valid outcome, not an error
+            logger.LogInformation("No booking found for supplier {SupplierCode} reference {SupplierRef}", supplierCode, supplierRef);
+            return FindFileBySupplierRefDto.CreateNotFound();
+        }
+        catch (Exception e)
+        {
+            logger.LogError(e, "Failed to get booking by supplier reference {SupplierRef}", supplierRef);
+            throw;
+        }
+    }
 }
 
 internal class CreateBookingOutput
 {
     public string FileNumber { get; set; }
+}
+
+internal class SupplierRefLookupOutput
+{
+    public string FileNumber { get; set; }
+    public string Company {get; set; }
+    public string Reference {get; set; }
+    // paging cursor - passed back to the runtime as IDENTIFIER to fetch the next page
+    public string Temp {get; set; }
 }

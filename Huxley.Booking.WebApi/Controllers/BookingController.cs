@@ -95,7 +95,15 @@ public class BookingController(
         var response = await mediator.Send(request, cancellationToken);
         return response.ToActionResult();
     }
-    // TODO: Endpoint for Getting Itineraries
-    // TODO: Endpoint for Setting Itineraries
+
+    [HttpGet]
+    [Route("GetBookingBySupplierRef")]
+    public async Task<ActionResult<GetBookingBySupplierRefResponse>> GetBookingBySupplierRef(
+        [FromQuery] GetBookingBySupplierRefRequest request,
+        CancellationToken cancellationToken)
+    {
+        var response = await mediator.Send(request, cancellationToken);
+        return response.ToActionResult();
+    }
 
 }
