@@ -46,6 +46,13 @@ public class BookingRecord
     public string DataProtectionFlag2 { get; set; }
 
     /// <summary>
+    /// "Y" marks the file confidential: a surprise booking, which nobody should contact the customer at home about.
+    /// After the two consent flags, where dsTarscBooking.dtBooking and the CRM's export (TarscPackageBookingMapping)
+    /// both have it. Without it no file from this service was ever marked (Faye's #218).
+    /// </summary>
+    public string ConfidentialFlag { get; set; }
+
+    /// <summary>
     /// How the customer prefers to be written to. A single character in TARSC —
     /// dsTarscBooking.dtBooking.PreferredMailingType is MaxLength 1 — so it is a code, not free text.
     /// The CRM holds the same thing on the customer and its own TARSC export has always sent it.
@@ -81,6 +88,7 @@ public class BookingRecord
             AlternativePhone = dto.SecondaryPhoneNumber,
             DataProtectionFlag1 = dto.DpaFlag1,
             DataProtectionFlag2 = dto.DpaFlag2,
+            ConfidentialFlag = string.Equals(dto.ConfidentialFlag?.Trim(), "Y", StringComparison.OrdinalIgnoreCase) ? "Y" : "N",
             PreferredMailingType = dto.PreferredMailingType
         };
     }

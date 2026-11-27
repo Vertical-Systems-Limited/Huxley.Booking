@@ -62,7 +62,14 @@ public class CreateBookingDto
     /// the booking as TARSC would have had it anyway.
     /// </summary>
     public string PreferredMailingType { get; set; }
-    
+
+    /// <summary>
+    /// "Y" for a confidential file, which is what a surprise booking is in TARSC (dtBooking.ConfidentialFlag,
+    /// MaxLength 1). Anything else, blank included, is sent as "N", as the CRM's own export always sent one or the
+    /// other (TarscPackageBookingMapping).
+    /// </summary>
+    public string ConfidentialFlag { get; set; }
+
     // Collections
     public CreatePassengerDto[] Passengers { get; set; }
     public CreateCostDto[] Costs { get; set; }
