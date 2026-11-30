@@ -49,7 +49,9 @@ public static class AccommodationRecordExtensions
                     Board = record.BoardBasis ?? "",
                     Price = 0,
                     SpecialRequests = record.SpecialRequests ?? ""
-                }).ToArray()
+                }).ToArray(),
+                // ToDomain() maps Taxes with .Select(), so null throws and the whole itinerary fails (B3).
+                Taxes = []
             }.ToDomain();
         }
     }
