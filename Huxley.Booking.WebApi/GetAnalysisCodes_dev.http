@@ -1,0 +1,24 @@
+### The analysis codes a booking can be filed under - primary, secondary and tertiary.
+#
+# These are what fills the handoff card's code pickers. Huxley.Crm.Handoff reads them from here rather
+# than from TARSC directly, so the card and the booking always agree on what exists.
+#
+# No parameters: the whole set comes back in one response, and the caller narrows it. Which tenant's
+# codes these are comes from the credentials below, not from the request.
+#
+# Copy the two credential values from GetBookingByFileNumber_dev.http - they are the same test tenant's.
+
+@Huxley_Booking_WebApi_HostAddress = https://localhost:44353/api
+@Huxley_Metering_TestApi_ApiKey = SET-ME
+@Huxley_Metering_TestApi_ApiAuth = SET-ME
+
+GET {{Huxley_Booking_WebApi_HostAddress}}/bookings/GetAnalysisCodes
+Accept: application/json
+X-VSL-ApiKey: {{Huxley_Metering_TestApi_ApiKey}}
+X-VSL-ApiAuth: {{Huxley_Metering_TestApi_ApiAuth}}
+
+###
+
+# Expect: successful true, with primaryCodes, secondaryCodes and tertiaryCodes each a list of
+# { code, name }. Sub-tertiary codes are NOT in here - they hang off one tertiary at a time, so they
+# have their own request. See GetSubTertiaryCodes_dev.http.

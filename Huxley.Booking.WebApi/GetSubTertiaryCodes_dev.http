@@ -1,0 +1,27 @@
+### The sub-tertiary codes beneath one tertiary code.
+#
+# Separate from GetAnalysisCodes because these hang off a single tertiary: the caller does not know
+# which ones it needs until the agent has picked a tertiary.
+#
+# AN EMPTY LIST IS A VALID ANSWER. Plenty of tertiaries have no sub-codes beneath them at all, and a
+# caller that treats "none" as an error - or requires the agent to choose one regardless - makes those
+# bookings impossible to file. The handoff card requires a sub-tertiary only when this returns some.
+#
+# Copy the two credential values from GetBookingByFileNumber_dev.http - they are the same test tenant's.
+
+@Huxley_Booking_WebApi_HostAddress = https://localhost:44353/api
+@Huxley_Metering_TestApi_ApiKey = SET-ME
+@Huxley_Metering_TestApi_ApiAuth = SET-ME
+@TertiaryCode = SET-ME
+
+GET {{Huxley_Booking_WebApi_HostAddress}}/bookings/GetSubTertiaryCodes?TertiaryCode={{TertiaryCode}}
+Accept: application/json
+X-VSL-ApiKey: {{Huxley_Metering_TestApi_ApiKey}}
+X-VSL-ApiAuth: {{Huxley_Metering_TestApi_ApiAuth}}
+
+###
+
+# Expect: successful true, with subTertiaryCodes a list of { code, name } - possibly empty.
+#
+# Take a tertiary code from GetAnalysisCodes_dev.http's response rather than guessing one. A code that
+# does not exist is not an error either; it simply has nothing beneath it.

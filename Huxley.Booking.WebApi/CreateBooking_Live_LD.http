@@ -1,3 +1,12 @@
+##############################################################################
+### THIS IS LIVE. Running it creates a REAL booking on a REAL customer's
+### account, which somebody then has to find and cancel by hand. There is no
+### delete endpoint.
+###
+### It is here for diagnosing a Live-only problem, not for testing. To test a
+### change, use CreateBooking_dev.http.
+##############################################################################
+
 @Huxley_Booking_WebApi_HostAddress = https://api.verticalsystems.co.uk/hx-booking-v3/api
 @Huxley_Metering_TestApi_ApiKey = 66f2c954-6a69-4bca-9235-c3d7d75a602e
 @Huxley_Metering_TestApi_ApiAuth = 3SE4Ipe8NicJz2pHgHjN6m1ifVPxKc0e85OhIVU7Ka6eQFIZVHFGBQm5iWn7SL4F

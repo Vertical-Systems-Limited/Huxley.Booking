@@ -1,5 +1,6 @@
 ﻿using Huxley.Booking.Core.Helpers;
 using Huxley.Itinerary.Domain.Transfers;
+using Huxley.Itinerary.Domain.Transfers.Contracts;
 
 namespace Huxley.Booking.Core.Itinerary.Transfers.Data;
 
@@ -25,18 +26,51 @@ public class TransferRecord
 
 public static class TransferRecordExtensions
 {
+    public static IEnumerable<TransferRecord> MapFromDomain(IEnumerable<Transfer> transfers, string fileNumber)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(fileNumber);
+
+        var rowNumber = 1;
+        foreach (var transfer in transfers)
+        {
+            yield return new TransferRecord
+            {
+                TransferId = rowNumber++.ToString(),
+                FileNumber = fileNumber,
+                PayeeCompany = transfer.Supplier,
+                PayeeCompanyReference = transfer.Reference,
+                DepartPoint = transfer.PickUpLocation,
+                ArrivalPoint = transfer.DropOffLocation,
+                ArrivalAddressLine1 = "",
+                ArrivalAddressLine2 = "",
+                ArrivalAddressLine3 = "",
+                ArrivalAddressLine4 = "",
+                PickupDate = transfer.PickUpDateTime.ToTarscDate(),
+                PickupTime = transfer.TimeFrom.ToTarscTime(),
+                TransportType = transfer.VehicleType,
+                LocalAgent = "",
+                SpecialRequests = transfer.SpecialRequests,
+                Remarks = transfer.AgentNotes
+            };
+        }
+    }
+
     public static Transfer ToTransfer(this TransferRecord record)
     {
         if (record == null)
             throw new ArgumentNullException(nameof(record));
 
-        return Transfer.Create(
-            pickUpLocation: record.DepartPoint ?? "",
-            dropOffLocation: record.ArrivalPoint ?? "",
-            pickUpDateTime: record.PickupDate.ParseDateOnly(),
-            vehicleType: record.TransportType ?? "",
-            timeFrom: record.PickupTime.ParseTimeOnly()
-        );
+        return new TransferDto
+        {
+            PickUpLocation = record.DepartPoint ?? "",
+            DropOffLocation = record.ArrivalPoint ?? "",
+            PickUpDateTime = record.PickupDate.ParseDateOnly(),
+            VehicleType = record.TransportType ?? "",
+            TimeFrom = record.PickupTime.ParseTimeOnly(),
+            Supplier = record.PayeeCompany,
+            Reference = record.PayeeCompanyReference,
+            SpecialRequests = record.SpecialRequests
+        }.ToDomain();
     }
 
     public static IEnumerable<Transfer> ToTransfers(this IEnumerable<TransferRecord> records)

@@ -10,12 +10,40 @@ namespace Huxley.Booking.Core.Itinerary.Transfers.Data;
 public interface ITransferRepository
 {
     Task<IEnumerable<Transfer>> GetTransfersForFileNo(string fileNo);
+    Task<bool> InsertTransfers(IEnumerable<Transfer> items, string fileNumber);
+
+    /// <summary>Takes every transfers line off the file, and says how many went.</summary>
+    Task<int> DeleteTransfers(string fileNumber);
 }
 
 public class TransferRepository(ILogger<BookingRepository> logger,
     IHuxleyVslRuntimeApiClient client,
     HuxleyContext context) : ITransferRepository
 {
+    public async Task<bool> InsertTransfers(IEnumerable<Transfer> items, string fileNumber)
+    {
+        var records = TransferRecordExtensions.MapFromDomain(items, fileNumber).ToList();
+        if (records.Count == 0)
+            return true;
+
+        var xml = records.ToDataSet(
+            dataSetName: "dsTarscBookingTransferItinerary",
+            tableName: "dtTransferItinerary"
+            ).GetXml();
+
+        var result = await client.ExecuteRunFile(
+            context.Tenant.TarscServerAddress,
+            context.Tenant.TarscServerPort,
+            "TARSCWS_V6\\-ATRAITN.RUN",
+            xml
+        );
+
+        if (result.ErrorOccurred)
+            throw new Exception("Error occurred while inserting transfers: " + result.Message);
+
+        return true;
+    }
+
     public async Task<IEnumerable<Transfer>> GetTransfersForFileNo(string fileNo)
     {
         try
@@ -45,4 +73,19 @@ public class TransferRepository(ILogger<BookingRepository> logger,
             throw;
         }
     }
+
+    /// <summary>
+    /// Takes every transfers line off the booking's file. See <see cref="ItineraryLines"/> for why this
+    /// reads before it deletes.
+    /// </summary>
+    public Task<int> DeleteTransfers(string fileNumber) =>
+        ItineraryLines.Delete<TransferRecord>(
+            client,
+            context,
+            readRunFile: "TARSCWS_V6\\-ITINTRA.RUN",
+            deleteRunFile: "TARSCWS_V6\\-DTRAITN.RUN",
+            dataSetName: "dsTarscBookingTransferItinerary",
+            tableName: "dtTransferItinerary",
+            fileNumber: fileNumber,
+            describedAs: "transfers");
 }

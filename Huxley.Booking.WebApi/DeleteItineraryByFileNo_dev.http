@@ -1,0 +1,39 @@
+### Takes a booking's itinerary lines off its TARSC file.
+#
+# Use this on a THROWAWAY booking first. Nothing in this codebase had ever called a TARSC delete run file
+# before 2026-10-13, so whether -D*ITN.RUN removes exactly the rows it is handed is unproven. Read the
+# itinerary with GetItineraryForFileNo_dev.http before and after and compare.
+#
+# What it does: reads the file's existing lines of each type, hands those rows straight back to the
+# matching delete run file, and reports how many went. Only the nine types that can be added back are
+# touched — excursions, parking, restaurants and surface sectors can be read from TARSC but not written,
+# so removing them would lose them for good.
+#
+# The booking, its passengers and its costs are not touched. In TARSC the costs are not tied to the
+# itinerary, so clearing the lines does not change what the booking is worth.
+#
+# Copy the two credential values from GetBookingByFileNumber_dev.http - they are the same test tenant's.
+
+@Huxley_Booking_WebApi_HostAddress = https://localhost:44353/api
+@Huxley_Metering_TestApi_ApiKey = SET-ME
+@Huxley_Metering_TestApi_ApiAuth = SET-ME
+@Huxley_FileNumer = SET-ME
+
+POST {{Huxley_Booking_WebApi_HostAddress}}/bookings/DeleteItineraryByFileNo
+Accept: application/json
+Content-Type: application/json
+X-VSL-ApiKey: {{Huxley_Metering_TestApi_ApiKey}}
+X-VSL-ApiAuth: {{Huxley_Metering_TestApi_ApiAuth}}
+
+{
+  "fileNumber": "{{Huxley_FileNumer}}"
+}
+
+###
+
+# Expect: successful true, linesDeleted equal to the number of lines the Get returned, failedItemTypes
+# empty. A file with no itinerary answers successful true and linesDeleted 0 - that is not an error.
+#
+# successful false with failedItemTypes populated means some types came off and some would not, so the
+# file still holds part of the old itinerary. The sync treats that as a stop: adding on top of it would
+# leave the booking showing two itineraries with nothing to say which is current.

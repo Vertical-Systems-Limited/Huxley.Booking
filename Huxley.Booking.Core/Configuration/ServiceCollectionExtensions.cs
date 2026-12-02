@@ -78,7 +78,10 @@ public static class ServiceCollectionExtensions
         {
             cfg.MinimumLevel.Information()
                 .Enrich.WithProperty("Machine", Environment.MachineName)
-                .WriteTo.Console(outputTemplate: "{Timestamp:dd/MM/yyyy HH:mm:ss} {Level:u4}: {Message:lj}{NewLine}",
+                // {Exception} matters: without it every logger.LogError(e, ...) in this service prints its
+                // sentence and silently drops the exception, so a failure says what went wrong but never
+                // where. Diagnosing anything meant guessing until this was added.
+                .WriteTo.Console(outputTemplate: "{Timestamp:dd/MM/yyyy HH:mm:ss} {Level:u4}: {Message:lj}{NewLine}{Exception}",
                     restrictedToMinimumLevel: LogEventLevel.Information);
         
             var options = services.BuildServiceProvider().GetRequiredService<IOptions<BookingOptions>>().Value;

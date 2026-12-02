@@ -1,5 +1,6 @@
 ﻿using Huxley.Booking.Core.Helpers;
 using Huxley.Itinerary.Domain.Ferries;
+using Huxley.Itinerary.Domain.Ferries.Contracts;
 
 namespace Huxley.Booking.Core.Itinerary.Ferries.Data;
 
@@ -36,27 +37,22 @@ public static class FerryRecordExtensions
 
     public static Ferry ToFerry(this FerryRecord record)
     {
-        var domain = Ferry.Create(
-            record.FerryCompany,
-            record.DepartPort,
-            record.DepartDate.ParseDateTime(record.DepartTime),
-            record.ArrivalPort,
-            record.ArrivalDate.ParseDateTime(record.ArrivalTime)
-        );
-
-        domain.FileNumber = record.FileNumber;
-        domain.DepartTerminal = record.DepartTerminal;
-        domain.ArrivalTerminal = record.ArrivalTerminal;
-        domain.CheckInTime = record.CheckInTime.ParseTimeOnly();
-        domain.VehicleDescription = record.VehicleDescription;
-        domain.VehicleRegistration = record.VehicleRegistration;
-        domain.Remarks = record.Remarks;
-        domain.PayeeCompany = record.PayeeCompany;
-        domain.Reference = record.PayeeCompanyReference;
-        domain.VehicleLength = record.VehicleLength;
-        domain.Duration = record.Duration.ParseTimeOnly();
-        domain.Reservation = record.ReservationAllocation;
-
-        return domain;
+        return new FerryDto
+        {
+            Segments =
+            [
+                new FerryCrossingSegmentDto
+                {
+                    Operator = record.FerryCompany,
+                    DeparturePoint = record.DepartPort,
+                    DepartureDate = record.DepartDate.ParseDateTime(record.DepartTime),
+                    Arrival = record.ArrivalPort,
+                    ArrivalDate = record.ArrivalDate.ParseDateTime(record.ArrivalTime)
+                }
+            ],
+            Supplier = record.PayeeCompany,
+            Reference = record.PayeeCompanyReference,
+            AgentNotes = record.Remarks
+        }.ToDomain();
     }
 }

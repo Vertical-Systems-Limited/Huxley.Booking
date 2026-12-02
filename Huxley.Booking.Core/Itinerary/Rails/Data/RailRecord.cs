@@ -1,5 +1,6 @@
 ﻿using Huxley.Booking.Core.Helpers;
 using Huxley.Itinerary.Domain.Rails;
+using Huxley.Itinerary.Domain.Rails.Contracts;
 
 namespace Huxley.Booking.Core.Itinerary.Rails.Data;
 
@@ -33,28 +34,78 @@ public static class RailRecordExtensions
         return records.Select(r => r.ToRail());
     }
 
+    public static IEnumerable<RailRecord> MapFromDomain(IEnumerable<Rail> rails, string fileNumber)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(fileNumber);
+
+        var rowNumber = 1;
+        foreach (var rail in rails)
+        {
+            foreach (var segment in rail.Segments)
+            {
+                yield return new RailRecord
+                {
+                    RailId = rowNumber++.ToString(),
+                    FileNumber = fileNumber,
+                    PayeeCompany = rail.Supplier,
+                    PayeeCompanyReference = rail.Reference,
+                    DepartPoint = segment.DepartureStation,
+                    ArrivalPoint = segment.ArrivalStation,
+                    Class = segment.CarriageClass,
+                    TrainNumber = segment.TrainNo,
+                    Company = "",
+                    DepartDate = DatePartOf(segment.DepartureDate),
+                    DepartTime = TimePartOf(segment.DepartureDate),
+                    CheckInTime = "",
+                    ArrivalDate = DatePartOf(segment.ArrivalDate),
+                    ArrivalTime = TimePartOf(segment.ArrivalDate),
+                    Duration = "",
+                    SeatAllocation = segment.ReservedSeats,
+                    SpecialRequests = rail.CustomerNotes,
+                    Remarks = rail.AgentNotes,
+                    BaggageAllowance = ""
+                };
+            }
+        }
+    }
+
+    // A rail segment holds its departure and arrival as single strings carrying both date and time,
+    // which is how the read side combines them. TARSC wants them apart again.
+    private static string DatePartOf(string dateAndTime) =>
+        DateTime.TryParse(dateAndTime, out var parsed)
+            ? parsed.ToTarscDate()
+            : (dateAndTime ?? "").Split(' ')[0];
+
+    private static string TimePartOf(string dateAndTime)
+    {
+        if (DateTime.TryParse(dateAndTime, out var parsed))
+            return parsed.ToTarscTime();
+
+        var parts = (dateAndTime ?? "").Split(' ');
+        return parts.Length > 1 ? parts[1] : "";
+    }
+
     public static Rail ToRail(this RailRecord record)
     {
-        var domain = Rail.Create(
-            record.Company,
-            record.DepartPoint,
-            record.DepartDate.ParseDateTime(record.DepartTime),
-            record.ArrivalPoint,
-            record.ArrivalDate.ParseDateTime(record.ArrivalTime)
-        );
-
-        domain.FileNumber = record.FileNumber;
-        domain.TrainNumber = record.TrainNumber;
-        domain.TravelClass = record.Class;
-        domain.CheckInTime = record.CheckInTime.ParseTimeOnly();
-        domain.SeatAllocation = record.SeatAllocation;
-        domain.BaggageAllowance = record.BaggageAllowance;
-        domain.SpecialRequests = record.SpecialRequests;
-        domain.Remarks = record.Remarks;
-        domain.PayeeCompany = record.PayeeCompany;
-        domain.Reference = record.PayeeCompanyReference;
-        domain.Duration = record.Duration.ParseTimeOnly();
-
-        return domain;
+        return new RailDto
+        {
+            Segments =
+            [
+                new RailSegmentDto
+                {
+                    DepartureStation = record.DepartPoint,
+                    DepartureDate = $"{record.DepartDate} {record.DepartTime}".Trim(),
+                    ArrivalStation = record.ArrivalPoint,
+                    ArrivalDate = $"{record.ArrivalDate} {record.ArrivalTime}".Trim(),
+                    TrainNo = record.TrainNumber,
+                    CarriageClass = record.Class,
+                    ReservedSeats = record.SeatAllocation
+                }
+            ],
+            Supplier = record.PayeeCompany,
+            Reference = record.PayeeCompanyReference,
+            AgentNotes = record.Remarks,
+            CustomerNotes = record.SpecialRequests
+        }.ToDomain();
     }
 }

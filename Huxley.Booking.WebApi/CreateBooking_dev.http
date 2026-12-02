@@ -1,3 +1,17 @@
+### Creates a TARSC booking and returns its file number.
+#
+# DpaFlag1/2 are the marketing consents and DpaDate1/2 record when each was last asked. The flags
+# without the dates leave TARSC showing a consent with no date against it, which is what the card's
+# "last asked" line reads - so send both or neither.
+#
+# PreferredMailingType is the customer's preferred mailing method, sent as a single TARSC code (E for
+# email). It is amendable on the handoff card, so it is part of this request rather than read from the
+# CRM record at write time.
+#
+# Itinerary takes Huxley.Itinerary.Domain's shape, same as AddItinerary_dev.http - CreateBooking calls
+# the same AddItineraryToBooking path once the file exists, so there is one implementation rather than
+# two that can drift.
+
 @Huxley_Booking_WebApi_HostAddress = https://localhost:44353/api
 @Huxley_Metering_TestApi_ApiKey = 9be99054-1da4-4006-979c-a188b6498c9f
 @Huxley_Metering_TestApi_ApiAuth = HvNWZOFMNkya8btTqzHwFRsyK8AV6l4XKW7ULeCVp2znRFgpNBIUUiOdjMp9BJKl
@@ -34,6 +48,9 @@ X-VSL-ApiAuth: {{Huxley_Metering_TestApi_ApiAuth}}
     "SecondaryPhoneNumber": "",
     "DpaFlag1": "Y",
     "DpaFlag2": "Y",
+    "DpaDate1": "2026-10-15T09:30:00",
+    "DpaDate2": "2026-10-15T09:30:00",
+    "PreferredMailingType": "E",
     "Passengers": [
       {
         "Title": "Mrs",

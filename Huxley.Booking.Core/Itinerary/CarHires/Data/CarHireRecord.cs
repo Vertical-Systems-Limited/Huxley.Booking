@@ -1,5 +1,6 @@
 ﻿using Huxley.Booking.Core.Helpers;
 using Huxley.Itinerary.Domain.CarHires;
+using Huxley.Itinerary.Domain.CarHires.Contracts;
 
 namespace Huxley.Booking.Core.Itinerary.CarHires.Data;
 
@@ -29,6 +30,39 @@ public class CarHireRecord
 
 public static class CarHireRecordExtensions
 {
+    public static IEnumerable<CarHireRecord> MapFromDomain(IEnumerable<CarHire> carHires, string fileNumber)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(fileNumber);
+
+        var rowNumber = 1;
+        foreach (var carHire in carHires)
+        {
+            yield return new CarHireRecord
+            {
+                CarHireId = rowNumber++.ToString(),
+                FileNumber = fileNumber,
+                PayeeCompany = carHire.Supplier,
+                PayeeCompanyReference = carHire.Reference,
+                DepartPoint = carHire.PickupLocation,
+                PickupDate = carHire.PickupDateTime.ToTarscDate(),
+                PickupTime = carHire.PickupDateTime.ToTarscTime(),
+                ArrivalPoint = carHire.DropOffLocation,
+                DropOffDate = carHire.DropOffDateTime.ToTarscDate(),
+                DropOffTime = carHire.DropOffDateTime.ToTarscTime(),
+                CarHireCompany = carHire.CarHireCompany,
+                CarType = carHire.CarType,
+                Group = carHire.Group,
+                Plan = carHire.Plan,
+                Driver = carHire.Driver,
+                CDW = carHire.Cdw.BoolToString(),
+                TheftProtection = carHire.TheftProtection.BoolToString(),
+                TaxOtherCharges = carHire.TaxOtherCharges.BoolToString(),
+                SpecialRequests = carHire.SpecialRequests,
+                Remarks = carHire.Remarks
+            };
+        }
+    }
+
     public static IEnumerable<CarHire> ToDomainModels(this IEnumerable<CarHireRecord> records)
     {
         return records.Select(r => r.ToDomain());
@@ -36,26 +70,24 @@ public static class CarHireRecordExtensions
 
     public static CarHire ToDomain(this CarHireRecord record)
     {
-        var domain = CarHire.Create(
-            record.CarHireCompany,
-            record.CarType,
-            record.DepartPoint,
-            record.PickupDate.ParseDateTime(record.PickupTime),
-            record.ArrivalPoint,
-            record.DropOffDate.ParseDateTime(record.DropOffTime)
-        );
-
-        domain.Group = record.Group;
-        domain.Plan = record.Plan;
-        domain.Driver = record.Driver;
-        domain.FileNumber = record.FileNumber;
-        domain.SpecialRequests = record.SpecialRequests;
-        domain.Remarks = record.Remarks;
-        domain.PayeeCompany = record.PayeeCompany;
-        domain.Reference = record.PayeeCompanyReference;
-        domain.Cdw = record.CDW.StringToBool();
-        domain.TheftProtection = record.TheftProtection.StringToBool();
-        domain.TaxOtherCharges = record.TaxOtherCharges.StringToBool();
-        return domain;
+        return new CarHireDto
+        {
+            CarHireCompany = record.CarHireCompany,
+            CarType = record.CarType,
+            PickupLocation = record.DepartPoint,
+            PickupDateTime = record.PickupDate.ParseDateTime(record.PickupTime),
+            DropOffLocation = record.ArrivalPoint,
+            DropOffDateTime = record.DropOffDate.ParseDateTime(record.DropOffTime),
+            Group = record.Group,
+            Plan = record.Plan,
+            Driver = record.Driver,
+            SpecialRequests = record.SpecialRequests,
+            Remarks = record.Remarks,
+            Supplier = record.PayeeCompany,
+            Reference = record.PayeeCompanyReference,
+            Cdw = record.CDW.StringToBool(),
+            TheftProtection = record.TheftProtection.StringToBool(),
+            TaxOtherCharges = record.TaxOtherCharges.StringToBool()
+        }.ToDomain();
     }
 }

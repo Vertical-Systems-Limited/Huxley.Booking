@@ -1,0 +1,77 @@
+### Adds itinerary lines to a booking that already exists.
+#
+# The same path a new booking uses once its file has been created - CreateBooking calls this, so there is
+# one implementation of adding an itinerary rather than two that can drift.
+#
+# It ADDS. It does not replace. Run it twice and the file holds the lines twice over, so replacing an
+# itinerary means calling DeleteItineraryByFileNo_dev.http first.
+#
+# The itinerary below is Huxley.Itinerary.Domain's shape, same as the Itinerary array CreateBooking takes.
+# $type picks the item type and has to match the Domain's discriminator exactly, or the whole request
+# fails to deserialise - copy a real one out of CreateBooking_dev.http rather than typing it fresh.
+#
+# initials is the agent the booking is made under. It is recorded against each resort tax, the same way
+# the cost lines record it, so leave it set even when the itinerary carries no taxes.
+#
+# The accommodation below carries two tax lines, which is how a resort tax reaches TARSC: taxes are not
+# one of the 13 itinerary types, they ride on the accommodation (or package) and are written through
+# fnSaveBookingResortTax. Note that TARSC's resort tax has NO description column, so the amounts travel
+# and the wording does not - "Resort tax" and "City tax" below will both come back nameless.
+#
+# Copy the two credential values from GetBookingByFileNumber_dev.http - they are the same test tenant's.
+
+@Huxley_Booking_WebApi_HostAddress = https://localhost:44353/api
+@Huxley_Metering_TestApi_ApiKey = SET-ME
+@Huxley_Metering_TestApi_ApiAuth = SET-ME
+@Huxley_FileNumer = SET-ME
+
+POST {{Huxley_Booking_WebApi_HostAddress}}/bookings/AddItinerary
+Accept: application/json
+Content-Type: application/json
+X-VSL-ApiKey: {{Huxley_Metering_TestApi_ApiKey}}
+X-VSL-ApiAuth: {{Huxley_Metering_TestApi_ApiAuth}}
+
+{
+  "fileNumber": "{{Huxley_FileNumer}}",
+  "initials": "SJ",
+  "itinerary": [
+    {
+      "$type": "accommodation",
+      "position": 0,
+      "supplier": "Italia Collection",
+      "reference": "ACC-REF-001",
+      "costCode": "ACC",
+      "amount": 1450.00,
+      "agentNotes": "",
+      "customerNotes": "",
+      "errata": "",
+      "name": "Palazzo Roma",
+      "resort": "Rome",
+      "checkInDate": "2027-06-14",
+      "checkOutDate": "2027-06-21",
+      "checkInTime": "15:00:00",
+      "checkOutTime": "2027-06-21T12:00:00",
+      "nights": 7,
+      "ttiCode": "ROMPZR",
+      "rating": "5",
+      "description": "Near the Spanish Steps.",
+      "imageUrls": [],
+      "videoUrl": "",
+      "rooms": [
+        { "roomType": "Junior Suite", "board": "BB", "price": 1450.00, "specialRequests": "" }
+      ],
+      "taxes": [
+        { "description": "Resort tax", "amount": 45.00, "fromCurrency": "EUR", "toCurrency": "GBP", "convertedAmount": 38.50 },
+        { "description": "City tax", "amount": 21.00, "fromCurrency": "EUR", "toCurrency": "GBP", "convertedAmount": 18.00 }
+      ]
+    }
+  ]
+}
+
+###
+
+# Expect: successful true, failedItemTypes empty. An empty itinerary is accepted and does nothing - a
+# trip with no lines on it is a thing that happens, not a mistake to refuse.
+#
+# successful false names the types that would not go on in failedItemTypes. Whatever did go on stays on
+# the file, so that is a list of what is missing rather than a reason to send the whole thing again.
