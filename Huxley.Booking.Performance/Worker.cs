@@ -9,7 +9,7 @@ public class Worker(
     )
     : BackgroundService
 {
-    private const string BaseUrl = "https://api-beta.verticalsystems.co.uk/hx-booking/api/";
+    private const string BaseUrl = "https://api-beta.verticalsystems.co.uk/hx-booking-v3/api/";
     private const string ApiKey = "f48ad0e5-7f56-4bda-bbca-bcd73c1f0e1a";
     private const string ApiAuth = "P1kczamW3iWDhSOKQRy7hlYk3expjQAXxWYsicF8WvVzOPSSmTlwnsHzBUldxMh8";
     private static readonly TimeSpan DelayBetweenRuns = TimeSpan.FromSeconds(30);
