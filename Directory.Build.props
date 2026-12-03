@@ -1,0 +1,10 @@
+<Project>
+
+    <PropertyGroup>
+        <!-- Only copy English satellite resource assemblies to bin. Without this, packages such as
+             FSharp.Core drop cs, de, es, fr, it, ja, ko, pl, pt-BR, ru, tr, zh-Hans and zh-Hant
+             folders into the output and publish folders. -->
+        <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    </PropertyGroup>
+
+</Project>
