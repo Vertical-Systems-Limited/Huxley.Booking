@@ -48,6 +48,10 @@ public static class ResortTaxRecordExtensions
     /// Note what cannot go across: the itinerary gives each tax a description — "CMA resort tax", "City
     /// tax" — and TARSC's resort tax has no column for one. The amount and the currency are all that
     /// arrive, so a booking with two taxes in the same currency shows two indistinguishable lines.
+    ///
+    /// A tax with no amount in pounds is left off too (see <see cref="SidesOf"/>). The handoff refuses one
+    /// before a booking is made, so only a later re-sync of an itinerary edited since can bring one here, and
+    /// leaving it off is better than writing a foreign amount into the column TARSC accounts in pounds.
     /// </summary>
     public static IEnumerable<ResortTaxRecord> MapFromDomain(
         IEnumerable<Tax> taxes, string fileNumber, string initials)
@@ -61,32 +65,81 @@ public static class ResortTaxRecordExtensions
             if (tax.Amount == 0m && tax.ConvertedAmount == 0m)
                 continue;
 
+            if (SidesOf(tax) is not { } sides)
+                continue;
+
             yield return new ResortTaxRecord
             {
                 FileNumber = fileNumber,
                 RecordNumber = recordNumber++.ToString(CultureInfo.InvariantCulture),
                 TransNo = "",
-                CurrCode = tax.FromCurrency ?? "",
-                CurrValue = Money(tax.Amount),
+                CurrCode = sides.Currency,
+                CurrValue = Money(sides.Local),
 
                 // Derived, because the itinerary records the two amounts rather than the rate between
                 // them. Blank rather than zero where it cannot be worked out: a zero rate would read as
                 // a real rate of nothing and value the tax at nothing.
-                ExchangeRate = ExchangeRateOf(tax),
+                ExchangeRate = ExchangeRateOf(sides),
 
-                // What the booking is accounted in. Falls back to the paid amount where the itinerary
-                // gives no conversion, which is right when the tax was in sterling to begin with.
-                GBPValue = Money(tax.ConvertedAmount == 0m ? tax.Amount : tax.ConvertedAmount),
+                // What the booking is accounted in.
+                GBPValue = Money(sides.Sterling),
 
                 Initials = initials ?? ""
             };
         }
     }
 
-    private static string ExchangeRateOf(Tax tax) =>
-        tax.Amount == 0m || tax.ConvertedAmount == 0m
+    /// <summary>
+    /// Which side of the agent's conversion is the tax as the customer pays it, and which is the same tax in
+    /// pounds.
+    ///
+    /// The editor converts either way round — "23.60 EUR = 20.00 GBP", or "20.00 GBP = 23.60 EUR" with its swap
+    /// button. This used to take the first side as the local tax and the second as sterling whatever the
+    /// currencies said, so a tax entered the second way reached TARSC as a GBP tax worth £23.60, and the
+    /// confirmation read "1 GBP = 1.1800 GBP" (Mohammed's item 25). Now sterling is whichever side is GBP:
+    /// <list type="bullet">
+    /// <item>From GBP, converted to another currency: that currency is the local tax, the GBP amount is sterling.</item>
+    /// <item>From GBP and not converted to anything else: a tax in pounds, which is both.</item>
+    /// <item>From another currency, converted to GBP: the first side is the local tax, the converted amount sterling.</item>
+    /// <item>Anything else has no amount in pounds — a foreign tax never converted, or one converted between two
+    /// foreign currencies — so null.</item>
+    /// </list>
+    /// A currency left blank is taken as GBP, the editor's base currency and what this has always assumed of one.
+    /// </summary>
+    internal static TaxSides? SidesOf(Tax tax)
+    {
+        var from = CurrencyOf(tax.FromCurrency);
+        var to = CurrencyOf(tax.ToCurrency);
+        var converted = tax.ConvertedAmount != 0m;
+
+        if (from == Sterling)
+            return to != Sterling && converted
+                ? new TaxSides(to, tax.ConvertedAmount, tax.Amount)
+                : new TaxSides(Sterling, tax.Amount, tax.Amount);
+
+        if (to == Sterling && converted)
+            return new TaxSides(from, tax.Amount, tax.ConvertedAmount);
+
+        return null;
+    }
+
+    /// <summary>One tax as TARSC holds it: the local currency and amount, and the same in pounds.</summary>
+    internal readonly record struct TaxSides(string Currency, decimal Local, decimal Sterling);
+
+    private const string Sterling = "GBP";
+
+    private static string CurrencyOf(string? code) =>
+        string.IsNullOrWhiteSpace(code) ? Sterling : code.Trim().ToUpperInvariant();
+
+    /// <summary>
+    /// Pounds to one unit of the local currency — 0.8475 for a euro at 1.18 to the pound. The way round the CRM's
+    /// own export always sent it (its tax form worked pounds out as rate × local amount) and VTARSC's resort tax
+    /// page reads it, so a file's rate means the same whichever of them wrote it.
+    /// </summary>
+    private static string ExchangeRateOf(TaxSides sides) =>
+        sides.Local == 0m || sides.Sterling == 0m
             ? ""
-            : Money(tax.ConvertedAmount / tax.Amount);
+            : Money(sides.Sterling / sides.Local);
 
     private static string Money(decimal value) => value.ToString(CultureInfo.InvariantCulture);
 }
