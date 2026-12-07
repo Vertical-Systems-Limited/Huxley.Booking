@@ -50,7 +50,9 @@ public static class TransferRecordExtensions
                 TransportType = transfer.VehicleType,
                 LocalAgent = "",
                 SpecialRequests = transfer.SpecialRequests,
-                Remarks = transfer.AgentNotes
+                // The customer's notes, never the agent's: TARSC prints remarks on the customer's documents (Faye's
+                // #234). See AccommodationRecord.
+                Remarks = transfer.CustomerNotes.ToTarscRemark()
             };
         }
     }

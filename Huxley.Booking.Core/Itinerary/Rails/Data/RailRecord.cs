@@ -61,8 +61,11 @@ public static class RailRecordExtensions
                     ArrivalTime = TimePartOf(segment.ArrivalDate),
                     Duration = "",
                     SeatAllocation = segment.ReservedSeats,
-                    SpecialRequests = rail.CustomerNotes,
-                    Remarks = rail.AgentNotes,
+                    // The customer's notes go in the special requests, where the CRM's export always put a rail's
+                    // notes. Not the agent's anywhere: TARSC prints a rail's remarks on the customer's documents
+                    // (Faye's #234), and the customer's notes in both would print twice.
+                    SpecialRequests = rail.CustomerNotes.ToTarscRemark(),
+                    Remarks = "",
                     BaggageAllowance = ""
                 };
             }

@@ -86,7 +86,10 @@ public static class AccommodationRecordExtensions
                     CheckOutTime = accommodation.CheckOutTime.ToTarscTime(),
                     Nights = accommodation.Nights.ToString(),
                     SpecialRequests = room.SpecialRequests,
-                    Remarks = accommodation.AgentNotes,
+                    // The customer's notes, never the agent's: TARSC prints a line's remarks on the customer's
+                    // documents (the DC6, DCX and the itinerary), and the editor tells the agent the customer never
+                    // sees their notes (Faye's #234). TARSC has nowhere for notes that don't print.
+                    Remarks = accommodation.CustomerNotes.ToTarscRemark(),
                     AccommodationType = ""
                 };
             }
