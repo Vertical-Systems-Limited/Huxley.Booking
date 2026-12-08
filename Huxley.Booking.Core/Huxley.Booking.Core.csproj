@@ -13,7 +13,7 @@
       <PackageReference Include="FluentValidation.DependencyInjectionExtensions" Version="12.1.1" />
       <PackageReference Include="Huxley.Core" Version="1.0.11" />
       <PackageReference Include="Huxley.Hosting" Version="8.4.2" />
-      <PackageReference Include="Huxley.Itinerary.Domain" Version="1.6.16" />
+      <PackageReference Include="Huxley.Itinerary.Domain" Version="1.6.19" />
       <PackageReference Include="Huxley.Legacy.VslRuntime.Client" Version="1.5.1" />
       <!-- 14.0.0, not 12.5.0. Huxley.Metering.Core, which the WebApi references, is compiled against 14,
            and a .NET Core app cannot load an older assembly than a reference asks for: pin 12.5 here and
