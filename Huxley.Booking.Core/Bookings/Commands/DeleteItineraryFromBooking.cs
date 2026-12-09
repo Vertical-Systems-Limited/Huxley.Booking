@@ -25,8 +25,8 @@ namespace Huxley.Booking.Core.Bookings.Commands;
 ///
 /// Resort tax goes too, which is the one thing here TARSC does not keep among the itinerary: it lives
 /// under Add &gt; Resort Tax on the booking. It comes off anyway because it comes from the itinerary —
-/// the taxes are entered against a hotel stay — so leaving it would mean a re-sync added the current
-/// taxes on top of the old ones and the booking collected another tax with every edit.
+/// the taxes are entered against a hotel stay or any other item — so leaving it would mean a re-sync
+/// added the current taxes on top of the old ones and the booking collected another tax with every edit.
 ///
 /// It deletes only what can be added back (<see cref="AddItineraryToBooking"/>). Parking, restaurants,
 /// ferries read as their own type and surface sectors can be read from TARSC but not written by this
@@ -80,8 +80,8 @@ public class DeleteItineraryFromBooking(
         deleted += await Remove("extra notes", () => extraNotes.DeleteExtraNotes(file));
 
         // Removed with the itinerary even though TARSC keeps it elsewhere, because it comes from the
-        // itinerary: the taxes are entered against a hotel stay. Leaving them would mean a re-sync added
-        // the current ones on top of the previous ones and the booking collected a tax per edit.
+        // itinerary: the taxes are entered against a hotel stay or any other item. Leaving them would mean
+        // a re-sync added the current ones on top of the previous ones and the booking collected a tax per edit.
         deleted += await Remove("resort tax", () => resortTaxes.DeleteResortTaxes(file));
 
         return failures.Count == 0

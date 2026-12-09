@@ -120,9 +120,10 @@ public class AddItineraryToBooking(
             list => new InsertExtraNoteForBookingRequest { FileNumber = fileNumber, ExtraNotes = list });
 
         // Not an itinerary line: TARSC files resort tax under Add > Resort Tax on the booking. It travels
-        // with the itinerary because that is where it is entered — against a hotel stay — so it is sent
-        // here with the rest rather than being a separate step a caller could forget.
-        await WriteType(ResortTaxesIn(items), "resort tax",
+        // with the itinerary because that is where it is entered — against a hotel stay, or any other item
+        // since the editor offered taxes on all of them — so it is sent here with the rest rather than
+        // being a separate step a caller could forget. See TaxesIn.
+        await WriteType(TaxesIn(items), "resort tax",
             list => new InsertResortTaxForBookingRequest
             {
                 FileNumber = fileNumber,
@@ -148,25 +149,29 @@ public class AddItineraryToBooking(
     }
 
     /// <summary>
-    /// Every resort tax on the itinerary, wherever it is entered.
+    /// Every tax on the itinerary, whichever item it is entered on, as TARSC's resort taxes.
     ///
-    /// The editor collects taxes against a hotel stay, so they arrive on an accommodation. A package
-    /// keeps its own taxes but the Web maps them onto the package's nested accommodation, so both end up
-    /// in the same place and are read the same way.
+    /// A hotel's resort tax is the one TARSC was built for, but since Domain 1.6.17 every item carries
+    /// taxes, and the editor's "Taxes &amp; Charges" are on every box and on a group: a cruise's port
+    /// charges, a misc line's local taxes. TARSC keeps one list of taxes per booking, with no description
+    /// and nothing to say which line a tax belongs to, so they all go there. The legacy CRM did the same:
+    /// its taxes were an item of their own on the quote, and its export sent every one as a resort tax.
+    /// Until this, only a hotel's and a package's hotel's were sent, and every other tax was left off the
+    /// booking without a word.
     ///
-    /// Groups are folded in so a package inside one still gives up its tax. This keeps its own traversal
-    /// rather than reusing <see cref="LinesIn"/>: that one replaces a package with its parts, and a
-    /// package's tax would then be found twice — once on the package and once on the accommodation it
-    /// was mapped onto.
+    /// Each item's own list is read once. A group's taxes are read as well as its members', and a
+    /// package's as well as its hotel's, flight's and transfer's. The Web saves a package's taxes on its
+    /// hotel and a box's on its first row only, so no tax is in two lists to be counted twice. This keeps
+    /// its own traversal rather than reusing <see cref="LinesIn"/>, which replaces a package with its parts
+    /// and so never sees the package itself.
     /// </summary>
-    private static Tax[] ResortTaxesIn(IEnumerable<ItineraryItemDto> items) =>
+    private static Tax[] TaxesIn(IEnumerable<ItineraryItemDto> items) =>
         Flatten(items)
-            .SelectMany(item => item switch
-            {
-                AccommodationDto accommodation => accommodation.Taxes ?? [],
-                PackageDto { Accommodation: not null } package => package.Accommodation.Taxes ?? [],
-                _ => []
-            })
+            .SelectMany(item => item is PackageDto package
+                ? new ItineraryItemDto[] { package, package.Accommodation, package.Flight, package.Transfer }
+                : [item])
+            .SelectMany(item => item?.Taxes ?? [])
+            .Where(tax => tax is not null)
             .Select(tax => tax.MapToDomain())
             .ToArray();
 
