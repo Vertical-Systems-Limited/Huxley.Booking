@@ -103,6 +103,15 @@ public static class CruiseRecordExtensions
         }
     }
 
+    // A cruise line's ship status, as VTARSC's own form records it. TARSC lists a line as one of these two;
+    // a line sent with neither lands among the file's legacy cruise lines, where VTARSC shows it empty and
+    // the printed itinerary leaves it out.
+    private const string InPort = "In Port";
+    private const string AtSea = "At Sea";
+
+    // TARSC holds a cruise line's port in 30 characters (dsTarscBookingNewCruiseItinerary, VTARSC's form).
+    private const int TarscPortLength = 30;
+
     public static IEnumerable<CruiseItineraryRecord> MapItineraryFromDomain(IEnumerable<Cruise> cruises, string fileNumber)
     {
         ArgumentException.ThrowIfNullOrEmpty(fileNumber);
@@ -112,24 +121,39 @@ public static class CruiseRecordExtensions
         {
             foreach (var port in cruise.Itinerary)
             {
+                var atSea = IsAtSea(port);
+                var date = port.Date.ToTarscDate();
+                var portName = (port.Port ?? "").Trim();
+
                 yield return new CruiseItineraryRecord
                 {
                     CruiseId = rowNumber++.ToString(),
                     FileNumber = fileNumber,
-                    ShipStatus = "",
-                    ArrivalPort = port.Port,
-                    ArrivalDate = port.Date.ToTarscDate(),
+                    ShipStatus = atSea ? AtSea : InPort,
+                    // VTARSC names a sea day's port "At Sea"; one the agent renamed keeps its name.
+                    ArrivalPort = (atSea && portName.Length == 0 ? AtSea : portName).TrimLength(TarscPortLength),
+                    // A sea day keeps its date here too, not only as its cruising date: VTARSC's list shows
+                    // a line's arrival date, and reading the file back orders the days by it.
+                    ArrivalDate = date,
                     ArrivalTime = port.ArrivalTime.ToTarscTime(),
                     ArrivalDescription = "",
-                    DepartDate = port.Date.ToTarscDate(),
+                    DepartDate = date,
                     DepartTime = port.DepartureTime.ToTarscTime(),
                     DepartDescription = "",
-                    CruisingDate = "",
+                    CruisingDate = atSea ? date : "",
                     CruisingTime = ""
                 };
             }
         }
     }
+
+    /// <summary>
+    /// A day at sea: flagged as one by the cruise lookup, or a leg simply called "At Sea". The name counts
+    /// too because a leg the agent adds by hand is never flagged, and a sea day read back from TARSC
+    /// comes in as a leg named "At Sea".
+    /// </summary>
+    private static bool IsAtSea(CruiseItinerary port) =>
+        port.IsAtSea || string.Equals((port.Port ?? "").Trim(), AtSea, StringComparison.OrdinalIgnoreCase);
 
     private static DateOnly ParseDateOnly(string date)
     {

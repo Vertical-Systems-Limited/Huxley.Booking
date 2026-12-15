@@ -17,7 +17,8 @@ namespace Huxley.Booking.Core.Itinerary;
 internal static class ItineraryLines
 {
     /// <summary>
-    /// Deletes every line of one type from a booking's file, and says how many went.
+    /// Deletes every line of one type from a booking's file (or the ones <paramref name="which"/> picks), and
+    /// says how many went.
     ///
     /// <paramref name="readRunFile"/> and <paramref name="deleteRunFile"/> are the matching pair for the
     /// type — TARSC names them symmetrically, so accommodation reads with -ITINACC and deletes with
@@ -26,6 +27,9 @@ internal static class ItineraryLines
     ///
     /// <paramref name="ignoreProperties"/> is for a record that carries more than the dataset does — fields
     /// the read run file returns that the delete one does not take. Left out, every property is sent.
+    ///
+    /// <paramref name="which"/> picks the lines to take off when not all of them should go. Left out, every
+    /// line read goes.
     /// </summary>
     public static async Task<int> Delete<TRecord>(
         IHuxleyVslRuntimeApiClient client,
@@ -36,9 +40,12 @@ internal static class ItineraryLines
         string tableName,
         string fileNumber,
         string describedAs,
-        string[] ignoreProperties = null) where TRecord : new()
+        string[] ignoreProperties = null,
+        Func<TRecord, bool> which = null) where TRecord : new()
     {
         var existing = await Read<TRecord>(client, context, readRunFile, fileNumber, describedAs);
+        if (which != null)
+            existing = existing.Where(which).ToList();
         if (existing.Count == 0)
             return 0;
 

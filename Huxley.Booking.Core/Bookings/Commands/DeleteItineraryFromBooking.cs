@@ -76,6 +76,13 @@ public class DeleteItineraryFromBooking(
         deleted += await Remove("rail journeys", () => rails.DeleteRails(file));
         deleted += await Remove("cruise", () => cruiseDetails.DeleteCruiseDetails(file));
         deleted += await Remove("cruise itinerary", () => cruiseItineraries.DeleteCruiseItineraries(file));
+
+        // The empty legacy cruise lines earlier saves left behind, before Booking sent a ship status. A tidy-up,
+        // not part of clearing the itinerary, so it cannot fail the clear: if it fails, the file is no worse
+        // than it was, and a failure here would stop the itinerary being written at all.
+        deleted += await TidyUp("empty legacy cruise lines",
+            () => cruiseItineraries.DeleteEmptyLegacyCruiseItineraries(file));
+
         deleted += await Remove("extras", () => excursions.DeleteExcursions(file));
         deleted += await Remove("extra notes", () => extraNotes.DeleteExtraNotes(file));
 
@@ -99,6 +106,24 @@ public class DeleteItineraryFromBooking(
                 logger.LogError(e, "Failed removing the {ItemType} itinerary from booking {FileNumber}",
                     describedAs, file);
                 failures.Add(describedAs);
+                return 0;
+            }
+        }
+
+        // As Remove, except that a failure is only logged: the itinerary still counts as cleared.
+        async Task<int> TidyUp(string describedAs, Func<Task<int>> delete)
+        {
+            try
+            {
+                var removed = await delete();
+                if (removed > 0)
+                    logger.LogInformation("Took {Count} {ItemType} off booking {FileNumber}", removed, describedAs, file);
+                return removed;
+            }
+            catch (Exception e)
+            {
+                logger.LogWarning(e, "Could not take the {ItemType} off booking {FileNumber}; the itinerary was cleared anyway",
+                    describedAs, file);
                 return 0;
             }
         }

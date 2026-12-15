@@ -15,6 +15,9 @@ public interface ICruiseItineraryRepository
 
     /// <summary>Takes every cruise itinerary line off the file, and says how many went.</summary>
     Task<int> DeleteCruiseItineraries(string fileNumber);
+
+    /// <summary>Takes the file's empty legacy cruise lines off it, and says how many went.</summary>
+    Task<int> DeleteEmptyLegacyCruiseItineraries(string fileNumber);
 }
 
 public class CruiseItineraryRepository(ILogger<BookingRepository> logger,
@@ -98,4 +101,25 @@ public class CruiseItineraryRepository(ILogger<BookingRepository> logger,
             tableName: "dtNewCruiseItinerary",
             fileNumber: fileNumber,
             describedAs: "cruise itinerary");
+
+    /// <summary>
+    /// Takes off the file's legacy cruise lines that have nothing in them, which are left over from Booking's
+    /// own saves. Until Booking sent each line's ship status, TARSC filed every port it was sent among the
+    /// legacy lines, where VTARSC lists them empty. <see cref="DeleteCruiseItineraries"/> reads only the new
+    /// list, so it never saw them, and every save added another set.
+    ///
+    /// Only an empty line goes (<see cref="LegacyCruiseItineraryRecord.HoldsNothing"/>). A legacy line someone
+    /// typed into VTARSC is left alone.
+    /// </summary>
+    public Task<int> DeleteEmptyLegacyCruiseItineraries(string fileNumber) =>
+        ItineraryLines.Delete<LegacyCruiseItineraryRecord>(
+            client,
+            context,
+            readRunFile: "TARSCWS_V6\\-ITINCIT.RUN",
+            deleteRunFile: "TARSCWS_V6\\-DCRUITN.RUN",
+            dataSetName: "dsTarscBookingCruiseItinerary",
+            tableName: "dtCruiseItinerary",
+            fileNumber: fileNumber,
+            describedAs: "legacy cruise",
+            which: LegacyCruiseItineraryRecord.HoldsNothing);
 }
