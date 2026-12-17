@@ -103,10 +103,15 @@ public static class CruiseRecordExtensions
         }
     }
 
-    // A cruise line's ship status, as VTARSC's own form records it. TARSC lists a line as one of these two;
-    // a line sent with neither lands among the file's legacy cruise lines, where VTARSC shows it empty and
-    // the printed itinerary leaves it out.
+    // A cruise line's ship status. TARSC lists a line as "In Port" or "At Sea"; a line sent with neither lands
+    // among the file's legacy cruise lines, where VTARSC shows it empty and the printed itinerary leaves it out.
+    //
+    // Every line goes as In Port, sea days included, as the CRM's own export always sent them. TARSC's printed
+    // itinerary prints In Port lines only (ItineraryDoc's CruiseItineraryReader), so a sea day sent as At Sea
+    // stayed on the file but was left out of the customer's itinerary, which then jumped from port to port.
     private const string InPort = "In Port";
+
+    // What VTARSC and the CRM call a day at sea, used as the port of its In Port line.
     private const string AtSea = "At Sea";
 
     // TARSC holds a cruise line's port in 30 characters (dsTarscBookingNewCruiseItinerary, VTARSC's form).
@@ -129,18 +134,21 @@ public static class CruiseRecordExtensions
                 {
                     CruiseId = rowNumber++.ToString(),
                     FileNumber = fileNumber,
-                    ShipStatus = atSea ? AtSea : InPort,
-                    // VTARSC names a sea day's port "At Sea"; one the agent renamed keeps its name.
+                    ShipStatus = InPort,
+                    // A sea day's port is "At Sea", as VTARSC and the CRM name one; one the agent renamed keeps
+                    // its name.
                     ArrivalPort = (atSea && portName.Length == 0 ? AtSea : portName).TrimLength(TarscPortLength),
-                    // A sea day keeps its date here too, not only as its cruising date: VTARSC's list shows
-                    // a line's arrival date, and reading the file back orders the days by it.
+                    // Both dates on every line, sea days too. VTARSC's list shows a line's arrival date and
+                    // reading the file back orders the days by it; the printed itinerary reads a line's
+                    // departure as its date and time together, and fails outright on a line with neither.
                     ArrivalDate = date,
                     ArrivalTime = port.ArrivalTime.ToTarscTime(),
                     ArrivalDescription = "",
                     DepartDate = date,
                     DepartTime = port.DepartureTime.ToTarscTime(),
                     DepartDescription = "",
-                    CruisingDate = atSea ? date : "",
+                    // A cruising date belongs to an At Sea line, and no line is sent as one.
+                    CruisingDate = "",
                     CruisingTime = ""
                 };
             }
